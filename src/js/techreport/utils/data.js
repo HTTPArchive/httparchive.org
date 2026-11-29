@@ -9,8 +9,8 @@ const parseVitalsData = (metric, previousMetric, date) => {
     const goodPercDesktopPrevious = previousSubmetric?.desktop?.tested > 0 ? Math.round(previousSubmetric.desktop.good_number / previousSubmetric.desktop.tested * 100) : null;
     const goodPercMobilePrevious = previousSubmetric?.mobile?.tested > 0 ? Math.round(previousSubmetric.mobile.good_number / previousSubmetric.mobile.tested * 100) : null;
 
-    const monthOverMonthDesktop = calculateMoM(goodPercDesktop || 0, goodPercDesktopPrevious || 0);
-    const monthOverMonthMobile = calculateMoM(goodPercMobile || 0, goodPercMobilePrevious || 0);
+    const monthOverMonthDesktop = calculateMoM(goodPercDesktop, goodPercDesktopPrevious);
+    const monthOverMonthMobile = calculateMoM(goodPercMobile, goodPercMobilePrevious);
 
     return {
       ...submetric,
@@ -42,11 +42,13 @@ const parseLighthouseData = (metric, previousMetric, date) => {
     const rawScoreMobile = submetric?.mobile?.median_score;
     const medianScoreDesktop = (rawScoreDesktop !== null && rawScoreDesktop !== undefined && !isNaN(rawScoreDesktop)) ? Number(rawScoreDesktop) : null;
     const medianScoreMobile = (rawScoreMobile !== null && rawScoreMobile !== undefined && !isNaN(rawScoreMobile)) ? Number(rawScoreMobile) : null;
-    const medianScoreDesktopPrevious = previousSubmetric?.desktop?.median_score || 0;
-    const medianScoreMobilePrevious = previousSubmetric?.mobile?.median_score || 0;
+    const rawScoreDesktopPrevious = previousSubmetric?.desktop?.median_score;
+    const rawScoreMobilePrevious = previousSubmetric?.mobile?.median_score;
+    const medianScoreDesktopPrevious = (rawScoreDesktopPrevious !== null && rawScoreDesktopPrevious !== undefined && !isNaN(rawScoreDesktopPrevious)) ? Number(rawScoreDesktopPrevious) : null;
+    const medianScoreMobilePrevious = (rawScoreMobilePrevious !== null && rawScoreMobilePrevious !== undefined && !isNaN(rawScoreMobilePrevious)) ? Number(rawScoreMobilePrevious) : null;
 
-    const monthOverMonthDesktop = calculateMoM(medianScoreDesktop || 0, medianScoreDesktopPrevious || 0, true);
-    const monthOverMonthMobile = calculateMoM(medianScoreMobile || 0, medianScoreMobilePrevious || 0, true);
+    const monthOverMonthDesktop = calculateMoM(medianScoreDesktop, medianScoreDesktopPrevious, true);
+    const monthOverMonthMobile = calculateMoM(medianScoreMobile, medianScoreMobilePrevious, true);
 
     const desktopPct = medianScoreDesktop !== null ? Math.round(medianScoreDesktop * 100) : null;
     const mobilePct = medianScoreMobile !== null ? Math.round(medianScoreMobile * 100) : null;
@@ -358,9 +360,21 @@ const getTechsFromURL = () => {
 }
 
 function calculateMoM(current, previous, roundDown) {
+  if (
+    typeof current !== 'number' || Number.isNaN(current) ||
+    typeof previous !== 'number' || Number.isNaN(previous) ||
+    previous === 0
+  ) {
+    return {
+      absolute: null,
+      perc: null,
+      percString: '-'
+    };
+  }
+
   const previousAdjusted = roundDown === true ? (Math.floor(previous * 100) / 100) : previous;
   const currentAdjusted = roundDown === true ? (Math.floor(current * 100) / 100) : current;
-  if(currentAdjusted && previousAdjusted && previousAdjusted !== 0) {
+  if (previousAdjusted !== 0) {
     const absoluteDiff = currentAdjusted - previousAdjusted;
     const percDiff = (currentAdjusted - previousAdjusted) / previousAdjusted;
     return {
@@ -374,7 +388,7 @@ function calculateMoM(current, previous, roundDown) {
     absolute: null,
     perc: null,
     percString: '-'
-  }
+  };
 }
 
 export const DataUtils = {
@@ -388,4 +402,5 @@ export const DataUtils = {
   fetchCategoryData,
   fetchMetricsForTechnologies,
   getTechsFromURL,
+  calculateMoM,
 };
