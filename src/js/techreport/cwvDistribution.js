@@ -69,26 +69,14 @@ class CwvDistribution {
     const btn = document.getElementById('cwv-distribution-btn');
     if (!btn) return;
 
+    const control = btn.closest('.cwv-distribution-control');
     if (this.selectedMetric) {
       btn.removeAttribute('aria-disabled');
-      btn.removeAttribute('interestfor');
       btn.removeAttribute('aria-describedby');
-      this.hideTooltip();
+      control?.classList.remove('tooltip-open', 'tooltip-dismissed');
     } else {
       btn.setAttribute('aria-disabled', 'true');
-      btn.setAttribute('interestfor', 'cwv-distribution-tooltip');
       btn.setAttribute('aria-describedby', 'cwv-distribution-tooltip');
-    }
-  }
-
-  hideTooltip() {
-    const tooltip = document.getElementById('cwv-distribution-tooltip');
-    if (!tooltip || !Object.hasOwn(HTMLElement.prototype, 'popover') || !tooltip.matches(':popover-open')) return;
-
-    try {
-      tooltip.hidePopover();
-    } catch {
-      // Ignore invalid state if popover is already hidden
     }
   }
 
@@ -120,16 +108,13 @@ class CwvDistribution {
     });
 
     const btn = document.getElementById('cwv-distribution-btn');
-    const tooltip = document.getElementById('cwv-distribution-tooltip');
+    const control = btn?.closest('.cwv-distribution-control');
     if (btn) {
       btn.addEventListener('click', () => {
         if (!this.selectedMetric || btn.getAttribute('aria-disabled') === 'true') {
-          if (tooltip && Object.hasOwn(HTMLElement.prototype, 'popover') && !tooltip.matches(':popover-open')) {
-            try {
-              tooltip.showPopover({ source: btn });
-            } catch {
-              // Ignore invalid state if popover cannot be shown
-            }
+          if (control) {
+            control.classList.remove('tooltip-dismissed');
+            control.classList.toggle('tooltip-open');
           }
           return;
         }
@@ -138,22 +123,25 @@ class CwvDistribution {
       });
     }
 
-    if (btn && tooltip) {
-      if (!('interestForElement' in HTMLButtonElement.prototype)) {
-        import('interestfor').catch(() => {});
-      }
+    if (btn && control) {
+      const resetDismissed = () => control.classList.remove('tooltip-dismissed');
+      control.addEventListener('mouseleave', resetDismissed);
+      btn.addEventListener('blur', resetDismissed);
 
-      if (Object.hasOwn(HTMLElement.prototype, 'popover')) {
-        const probe = document.createElement('div');
-        probe.popover = 'hint';
-        if (probe.popover !== 'hint') {
-          tooltip.addEventListener('beforetoggle', (event) => {
-            if (event.newState === 'open' && tooltip.getAttribute('popover') === 'hint') {
-              tooltip.popover = 'auto';
-            }
-          });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && btn.getAttribute('aria-disabled') === 'true') {
+          control.classList.remove('tooltip-open');
+          if (control.matches(':hover') || document.activeElement === btn) {
+            control.classList.add('tooltip-dismissed');
+          }
         }
-      }
+      });
+
+      document.addEventListener('pointerdown', (event) => {
+        if (control.classList.contains('tooltip-open') && !control.contains(event.target)) {
+          control.classList.remove('tooltip-open');
+        }
+      });
     }
   }
 

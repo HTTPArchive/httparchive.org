@@ -19,6 +19,50 @@ const test_cwv_toggle = async () => {
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 15000 });
     await new Promise((resolve) => setTimeout(resolve, 800));
 
+    const waitForTooltipVisibility = async (expectedVisible) => {
+      try {
+        await page.waitForFunction(
+          (shouldBeVisible) => {
+            const tooltip = document.getElementById('cwv-distribution-tooltip');
+            if (!tooltip) return false;
+            const style = getComputedStyle(tooltip);
+            if (shouldBeVisible) {
+              return style.visibility === 'visible' && parseFloat(style.opacity) > 0.9;
+            }
+            return style.visibility === 'hidden';
+          },
+          { timeout: 2000 },
+          expectedVisible
+        );
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    const isTooltipAnchoredAboveButton = async () => page.evaluate(() => {
+      const btn = document.getElementById('cwv-distribution-btn');
+      const tooltip = document.getElementById('cwv-distribution-tooltip');
+      if (!btn || !tooltip) return null;
+      const btnRect = btn.getBoundingClientRect();
+      const tipRect = tooltip.getBoundingClientRect();
+      const btnCenterX = btnRect.left + btnRect.width / 2;
+      const tipCenterX = tipRect.left + tipRect.width / 2;
+      const horizontalDelta = Math.abs(tipCenterX - btnCenterX);
+      const verticalGap = btnRect.top - tipRect.bottom;
+      return {
+        hasSize: tipRect.width > 0 && tipRect.height > 0,
+        horizontalDelta,
+        verticalGap,
+        isAnchored:
+          tipRect.width > 0 &&
+          tipRect.height > 0 &&
+          horizontalDelta < 200 &&
+          verticalGap >= 0 &&
+          verticalGap <= 20,
+      };
+    });
+
     // Verify button bar exists, table wrapper positioned after bar, and histogram btn aria-disabled + tooltip wired on overall
     const initialCheck = await page.evaluate(() => {
       const bar = document.querySelector('.cwv-button-bar');
@@ -33,9 +77,8 @@ const test_cwv_toggle = async () => {
         isHistBtnDisabledOnOverall: histBtn.getAttribute('aria-disabled') === 'true',
         isHistBtnVisible: !histBtn.classList.contains('hidden'),
         hasDescribedBy: histBtn.getAttribute('aria-describedby') === 'cwv-distribution-tooltip',
-        hasInterestFor: histBtn.getAttribute('interestfor') === 'cwv-distribution-tooltip',
         tooltipRole: tooltip.getAttribute('role'),
-        tooltipPopover: tooltip.getAttribute('popover'),
+        tooltipInitiallyHidden: getComputedStyle(tooltip).visibility === 'hidden',
       };
     });
 
@@ -46,89 +89,67 @@ const test_cwv_toggle = async () => {
       !initialCheck.isHistBtnDisabledOnOverall ||
       !initialCheck.isHistBtnVisible ||
       !initialCheck.hasDescribedBy ||
-      !initialCheck.hasInterestFor ||
       initialCheck.tooltipRole !== 'tooltip' ||
-      initialCheck.tooltipPopover !== 'hint'
+      !initialCheck.tooltipInitiallyHidden
     ) {
-      console.error('❌ [FAIL] Histogram button should be visible, aria-disabled, and wired to tooltip for overall metric', initialCheck);
+      console.error('❌ [FAIL] Histogram button should be visible, aria-disabled, and wired to hidden tooltip for overall metric', initialCheck);
       failures++;
     } else {
       console.log('✅ [PASS] Table wrapper positioned after .cwv-button-bar and histogram button aria-disabled with tooltip for overall');
       passes++;
     }
 
-    const verifyTooltipFocusAndPosition = async (targetPage, label) => {
-      await targetPage.focus('#cwv-distribution-btn');
-      let tooltipOpenOnFocus = false;
-      try {
-        await targetPage.waitForFunction(
-          () => document.getElementById('cwv-distribution-tooltip')?.matches(':popover-open'),
-          { timeout: 2000 }
-        );
-        tooltipOpenOnFocus = true;
-      } catch {
-        tooltipOpenOnFocus = false;
-      }
+    // Verify focusing disabled histogram button opens tooltip anchored above button, Escape dismisses it, and blur/refocus shows it again
+    await page.focus('#cwv-distribution-btn');
+    const tooltipOpenOnFocus = await waitForTooltipVisibility(true);
+    const focusRectCheck = await isTooltipAnchoredAboveButton();
+    await page.keyboard.press('Escape');
+    const tooltipClosedOnEscape = await waitForTooltipVisibility(false);
 
-      const rectCheck = await targetPage.evaluate(() => {
-        const btn = document.getElementById('cwv-distribution-btn');
-        const tooltip = document.getElementById('cwv-distribution-tooltip');
-        if (!btn || !tooltip) return null;
-        const btnRect = btn.getBoundingClientRect();
-        const tipRect = tooltip.getBoundingClientRect();
-        const btnCenterX = btnRect.left + btnRect.width / 2;
-        const tipCenterX = tipRect.left + tipRect.width / 2;
-        const horizontalDelta = Math.abs(tipCenterX - btnCenterX);
-        const verticalGapAbove = Math.abs(btnRect.top - tipRect.bottom);
-        const verticalGapBelow = Math.abs(tipRect.top - btnRect.bottom);
-        const verticalGap = Math.min(verticalGapAbove, verticalGapBelow);
-        return {
-          hasSize: tipRect.width > 0 && tipRect.height > 0,
-          horizontalDelta,
-          verticalGap,
-          isAnchored:
-            tipRect.width > 0 &&
-            tipRect.height > 0 &&
-            horizontalDelta < 200 &&
-            verticalGap <= 32,
-        };
+    await page.evaluate(() => document.getElementById('cwv-distribution-btn')?.blur());
+    await page.focus('#cwv-distribution-btn');
+    const tooltipReopensAfterBlur = await waitForTooltipVisibility(true);
+    await page.evaluate(() => document.getElementById('cwv-distribution-btn')?.blur());
+    await waitForTooltipVisibility(false);
+
+    if (!tooltipOpenOnFocus || !focusRectCheck?.isAnchored || !tooltipClosedOnEscape || !tooltipReopensAfterBlur) {
+      console.error('❌ [FAIL] Disabled histogram tooltip focus/Escape/refocus behavior failed', {
+        tooltipOpenOnFocus,
+        focusRectCheck,
+        tooltipClosedOnEscape,
+        tooltipReopensAfterBlur,
       });
+      failures++;
+    } else {
+      console.log('✅ [PASS] Disabled histogram tooltip opens on focus, anchors above button, dismisses on Escape, and reopens after blur');
+      passes++;
+    }
 
-      await targetPage.keyboard.press('Escape');
-      let tooltipClosedOnEscape = false;
-      try {
-        await targetPage.waitForFunction(
-          () => {
-            const tooltip = document.getElementById('cwv-distribution-tooltip');
-            return tooltip && !tooltip.matches(':popover-open');
-          },
-          { timeout: 2000 }
-        );
-        tooltipClosedOnEscape = true;
-      } catch {
-        tooltipClosedOnEscape = false;
-      }
+    // Verify hovering disabled histogram button opens tooltip anchored above button and moving away hides it
+    await page.hover('#cwv-distribution-btn');
+    const tooltipOpenOnHover = await waitForTooltipVisibility(true);
+    const hoverRectCheck = await isTooltipAnchoredAboveButton();
+    await page.mouse.move(0, 0);
+    const tooltipHiddenOnMouseLeave = await waitForTooltipVisibility(false);
 
-      if (!tooltipOpenOnFocus || !rectCheck?.isAnchored || !tooltipClosedOnEscape) {
-        console.error(`❌ [FAIL] ${label}`, { tooltipOpenOnFocus, rectCheck, tooltipClosedOnEscape });
-        failures++;
-      } else {
-        console.log(`✅ [PASS] ${label}`);
-        passes++;
-      }
-    };
+    if (!tooltipOpenOnHover || !hoverRectCheck?.isAnchored || !tooltipHiddenOnMouseLeave) {
+      console.error('❌ [FAIL] Disabled histogram tooltip hover/mouseleave behavior failed', {
+        tooltipOpenOnHover,
+        hoverRectCheck,
+        tooltipHiddenOnMouseLeave,
+      });
+      failures++;
+    } else {
+      console.log('✅ [PASS] Disabled histogram tooltip opens on hover, anchors above button, and hides on mouseleave');
+      passes++;
+    }
 
-    // Verify focusing disabled histogram button opens tooltip anchored to button and Escape dismisses it
-    await verifyTooltipFocusAndPosition(
-      page,
-      'Disabled histogram tooltip opens on focus, is anchored to button, and dismisses on Escape'
-    );
-
-    // Verify clicking disabled histogram button does NOT close an open table panel or open histogram
+    // Verify clicking disabled histogram button does NOT close an open table panel or open histogram, and toggles .tooltip-open
     const disabledClickGuard = await page.evaluate(() => {
       const bar = document.querySelector('.cwv-button-bar');
       const tableBtn = bar.querySelector('.cwv-show-table-btn');
       const histBtn = document.getElementById('cwv-distribution-btn');
+      const control = histBtn.closest('.cwv-distribution-control');
       const tw = document.getElementById('good_cwv_timeseries-table-wrapper');
       const hist = document.getElementById('section-cwv_distribution');
 
@@ -139,19 +160,38 @@ const test_cwv_toggle = async () => {
         openedTable,
         twStillOpen: !tw.classList.contains('hidden'),
         histStillHidden: hist.classList.contains('hidden'),
+        hasTooltipOpenClass: control?.classList.contains('tooltip-open') === true,
       };
     });
+    // Clicking outside clears .tooltip-open
+    await page.mouse.click(0, 0);
+    const clearedOnOutsideClick = await page.evaluate(() => {
+      const control = document.querySelector('.cwv-distribution-control');
+      return control && !control.classList.contains('tooltip-open');
+    });
+    const tooltipHiddenAfterOutsideClick = await waitForTooltipVisibility(false);
     // Reset table closed before continuing
     await page.evaluate(() => {
       const bar = document.querySelector('.cwv-button-bar');
       bar.querySelector('.cwv-show-table-btn').click();
     });
 
-    if (!disabledClickGuard.openedTable || !disabledClickGuard.twStillOpen || !disabledClickGuard.histStillHidden) {
-      console.error('❌ [FAIL] Clicking aria-disabled histogram button closed open table or opened histogram', disabledClickGuard);
+    if (
+      !disabledClickGuard.openedTable ||
+      !disabledClickGuard.twStillOpen ||
+      !disabledClickGuard.histStillHidden ||
+      !disabledClickGuard.hasTooltipOpenClass ||
+      !clearedOnOutsideClick ||
+      !tooltipHiddenAfterOutsideClick
+    ) {
+      console.error('❌ [FAIL] Clicking aria-disabled histogram button guard or outside-click dismissal failed', {
+        disabledClickGuard,
+        clearedOnOutsideClick,
+        tooltipHiddenAfterOutsideClick,
+      });
       failures++;
     } else {
-      console.log('✅ [PASS] Clicking aria-disabled histogram button does not close open panels or open histogram');
+      console.log('✅ [PASS] Clicking aria-disabled histogram button toggles tooltip without closing panels, and outside click closes tooltip');
       passes++;
     }
 
@@ -168,7 +208,6 @@ const test_cwv_toggle = async () => {
         histBtn &&
         histBtn.getAttribute('aria-disabled') === 'true' &&
         histBtn.getAttribute('aria-describedby') === 'cwv-distribution-tooltip' &&
-        histBtn.getAttribute('interestfor') === 'cwv-distribution-tooltip' &&
         !histBtn.classList.contains('hidden')
       );
     });
@@ -198,9 +237,8 @@ const test_cwv_toggle = async () => {
         histBtn &&
         histBtn.getAttribute('aria-disabled') === null &&
         histBtn.getAttribute('aria-describedby') === null &&
-        histBtn.getAttribute('interestfor') === null &&
         tooltip &&
-        !tooltip.matches(':popover-open')
+        getComputedStyle(tooltip).visibility === 'hidden'
       );
     });
 
@@ -311,22 +349,6 @@ const test_cwv_toggle = async () => {
     }
 
     await page.close();
-
-    // Verify polyfilled interestfor path (simulating Firefox/Safari without native interestForElement)
-    const polyfillPage = await browser.newPage();
-    try {
-      await polyfillPage.evaluateOnNewDocument(() => {
-        delete HTMLButtonElement.prototype.interestForElement;
-      });
-      await polyfillPage.goto(url, { waitUntil: 'load', timeout: 15000 });
-      await polyfillPage.waitForFunction(() => window.interestForPolyfillInstalled === true, { timeout: 5000 });
-      await verifyTooltipFocusAndPosition(
-        polyfillPage,
-        'Polyfilled interestfor tooltip opens on focus, is anchored to button, and dismisses on Escape'
-      );
-    } finally {
-      await polyfillPage.close();
-    }
   } finally {
     await browser.close();
   }

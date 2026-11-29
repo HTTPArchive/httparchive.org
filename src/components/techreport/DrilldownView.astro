@@ -91,15 +91,14 @@ const { config, pageConfig, id = 'report-content', isHidden = false } = Astro.pr
             <button class="btn show-table geo-breakdown-toggle" type="button" id="geo-breakdown-btn">Show geographic breakdown</button>
           )}
           {pageConfig.config.cwv_distribution && (
-            <>
+            <span class="cwv-distribution-control">
               <button class="btn show-table cwv-distribution-toggle" type="button" id="cwv-distribution-btn">Show histogram</button>
-              <div
+              <span
                 id="cwv-distribution-tooltip"
                 class="cwv-distribution-tooltip"
-                popover="hint"
                 role="tooltip"
-              >Select a single metric (LCP, INP, CLS, FCP, or TTFB) to view the histogram.</div>
-            </>
+              >Select a single metric (LCP, INP, CLS, FCP, or TTFB) to view the histogram.</span>
+            </span>
           )}
         </div>
 
