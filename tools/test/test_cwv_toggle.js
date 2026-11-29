@@ -57,27 +57,72 @@ const test_cwv_toggle = async () => {
       passes++;
     }
 
-    // Verify focusing disabled histogram button opens tooltip and Escape dismisses it
-    await page.focus('#cwv-distribution-btn');
-    await new Promise((resolve) => setTimeout(resolve, 250));
-    const tooltipOpenOnFocus = await page.evaluate(() => {
-      const tooltip = document.getElementById('cwv-distribution-tooltip');
-      return tooltip && tooltip.matches(':popover-open');
-    });
-    await page.keyboard.press('Escape');
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    const tooltipClosedOnEscape = await page.evaluate(() => {
-      const tooltip = document.getElementById('cwv-distribution-tooltip');
-      return tooltip && !tooltip.matches(':popover-open');
-    });
+    const verifyTooltipFocusAndPosition = async (targetPage, label) => {
+      await targetPage.focus('#cwv-distribution-btn');
+      let tooltipOpenOnFocus = false;
+      try {
+        await targetPage.waitForFunction(
+          () => document.getElementById('cwv-distribution-tooltip')?.matches(':popover-open'),
+          { timeout: 2000 }
+        );
+        tooltipOpenOnFocus = true;
+      } catch {
+        tooltipOpenOnFocus = false;
+      }
 
-    if (!tooltipOpenOnFocus || !tooltipClosedOnEscape) {
-      console.error('❌ [FAIL] Disabled histogram tooltip should open on focus and close on Escape', { tooltipOpenOnFocus, tooltipClosedOnEscape });
-      failures++;
-    } else {
-      console.log('✅ [PASS] Disabled histogram tooltip opens on focus and dismisses on Escape');
-      passes++;
-    }
+      const rectCheck = await targetPage.evaluate(() => {
+        const btn = document.getElementById('cwv-distribution-btn');
+        const tooltip = document.getElementById('cwv-distribution-tooltip');
+        if (!btn || !tooltip) return null;
+        const btnRect = btn.getBoundingClientRect();
+        const tipRect = tooltip.getBoundingClientRect();
+        const btnCenterX = btnRect.left + btnRect.width / 2;
+        const tipCenterX = tipRect.left + tipRect.width / 2;
+        const horizontalDelta = Math.abs(tipCenterX - btnCenterX);
+        const verticalGapAbove = Math.abs(btnRect.top - tipRect.bottom);
+        const verticalGapBelow = Math.abs(tipRect.top - btnRect.bottom);
+        const verticalGap = Math.min(verticalGapAbove, verticalGapBelow);
+        return {
+          hasSize: tipRect.width > 0 && tipRect.height > 0,
+          horizontalDelta,
+          verticalGap,
+          isAnchored:
+            tipRect.width > 0 &&
+            tipRect.height > 0 &&
+            horizontalDelta < 200 &&
+            verticalGap <= 32,
+        };
+      });
+
+      await targetPage.keyboard.press('Escape');
+      let tooltipClosedOnEscape = false;
+      try {
+        await targetPage.waitForFunction(
+          () => {
+            const tooltip = document.getElementById('cwv-distribution-tooltip');
+            return tooltip && !tooltip.matches(':popover-open');
+          },
+          { timeout: 2000 }
+        );
+        tooltipClosedOnEscape = true;
+      } catch {
+        tooltipClosedOnEscape = false;
+      }
+
+      if (!tooltipOpenOnFocus || !rectCheck?.isAnchored || !tooltipClosedOnEscape) {
+        console.error(`❌ [FAIL] ${label}`, { tooltipOpenOnFocus, rectCheck, tooltipClosedOnEscape });
+        failures++;
+      } else {
+        console.log(`✅ [PASS] ${label}`);
+        passes++;
+      }
+    };
+
+    // Verify focusing disabled histogram button opens tooltip anchored to button and Escape dismisses it
+    await verifyTooltipFocusAndPosition(
+      page,
+      'Disabled histogram tooltip opens on focus, is anchored to button, and dismisses on Escape'
+    );
 
     // Verify clicking disabled histogram button does NOT close an open table panel or open histogram
     const disabledClickGuard = await page.evaluate(() => {
@@ -266,6 +311,22 @@ const test_cwv_toggle = async () => {
     }
 
     await page.close();
+
+    // Verify polyfilled interestfor path (simulating Firefox/Safari without native interestForElement)
+    const polyfillPage = await browser.newPage();
+    try {
+      await polyfillPage.evaluateOnNewDocument(() => {
+        delete HTMLButtonElement.prototype.interestForElement;
+      });
+      await polyfillPage.goto(url, { waitUntil: 'load', timeout: 15000 });
+      await polyfillPage.waitForFunction(() => window.interestForPolyfillInstalled === true, { timeout: 5000 });
+      await verifyTooltipFocusAndPosition(
+        polyfillPage,
+        'Polyfilled interestfor tooltip opens on focus, is anchored to button, and dismisses on Escape'
+      );
+    } finally {
+      await polyfillPage.close();
+    }
   } finally {
     await browser.close();
   }

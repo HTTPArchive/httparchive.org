@@ -38,6 +38,7 @@
     "fs-extra": "11.4.1",
     "highcharts": "11.4.9",
     "htmlhint": "^1.9.2",
+    "interestfor": "^1.0.14",
     "marked": "^18.0.14",
     "node-fetch": "3.3.2",
     "puppeteer": "^25.12.0",

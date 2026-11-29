@@ -2388,7 +2388,12 @@ path.highcharts-tick {
 }
 
 @supports (position-area: block-start) {
+  .cwv-distribution-toggle {
+    anchor-name: --cwv-distribution-btn;
+  }
+
   .cwv-distribution-tooltip {
+    position-anchor: --cwv-distribution-btn;
     inset: auto;
     margin: 0;
     margin-block-end: 0.5rem;
@@ -2397,6 +2402,11 @@ path.highcharts-tick {
   }
 }
 
+@supports not selector(:popover-open) {
+  .cwv-distribution-tooltip {
+    display: none;
+  }
+}
 
 /* CWV Distribution histogram */
 .cwv-distribution-wrapper {
