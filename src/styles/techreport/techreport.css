@@ -1056,7 +1056,8 @@ select {
   border-color: var(--color-text-lighter);
 }
 
-.show-table:disabled {
+.show-table:disabled,
+.show-table[aria-disabled="true"] {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -2365,6 +2366,64 @@ path.highcharts-tick {
   margin-top: 0.5rem;
 }
 
+.cwv-distribution-control {
+  position: relative;
+  display: inline-flex;
+}
+
+.cwv-distribution-tooltip {
+  position: absolute;
+  bottom: calc(100% + 0.5rem);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  width: max-content;
+  max-width: min(18rem, calc(100vw - 2rem));
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-tooltip-border);
+  border-radius: 0.375rem;
+  background-color: var(--color-tooltip-background);
+  color: var(--color-text);
+  box-shadow: var(--card-shadow);
+  font-size: var(--font-size-small);
+  line-height: 1.4;
+  text-align: left;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease, visibility 0.15s ease;
+}
+
+/* Invisible hover bridge between button and tooltip so pointer can move into tooltip (WCAG 1.4.13) */
+.cwv-distribution-tooltip::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 0.5rem;
+}
+
+.cwv-distribution-control:not(.tooltip-dismissed) .cwv-distribution-toggle[aria-disabled="true"]:is(:hover, :focus) + .cwv-distribution-tooltip,
+.cwv-distribution-control:not(.tooltip-dismissed) .cwv-distribution-toggle[aria-disabled="true"] + .cwv-distribution-tooltip:hover,
+.cwv-distribution-control.tooltip-open .cwv-distribution-toggle[aria-disabled="true"] + .cwv-distribution-tooltip {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (max-width: 600px) {
+  .cwv-distribution-tooltip {
+    left: 0;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cwv-distribution-tooltip {
+    transition: none;
+  }
+}
 
 /* CWV Distribution histogram */
 .cwv-distribution-wrapper {
