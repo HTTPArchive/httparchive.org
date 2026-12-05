@@ -19,10 +19,10 @@
     "build": "npm run timestamps && npm run generate && npm run astro:build",
     "astro:build": "astro build",
     "astro:dev": "astro dev",
-    "emulate": "firebase emulators:start --only hosting",
+    "emulate": "npx -y firebase-tools@latest emulators:start --only hosting",
     "start": "npm run build && npm run emulate",
-    "stage": "npm run build && firebase hosting:channel:deploy staging",
-    "deploy": "npm run build && firebase deploy --only hosting",
+    "stage": "npm run build && npx -y firebase-tools@latest hosting:channel:deploy staging",
+    "deploy": "npm run build && npx -y firebase-tools@latest deploy --only hosting",
     "lint": "run-script-os",
     "lint:darwin:linux": "docker container run -it --rm --platform linux/amd64 -e SHELL=/bin/bash -v \"$PWD\":/app -w /app --entrypoint=./tools/scripts/run_linter_locally.sh ghcr.io/super-linter/super-linter:slim-v8",
     "lint:win32": "docker container run --rm -e SHELL=/bin/bash -v \"%cd%\":/app -w /app/ --entrypoint=./tools/scripts/run_linter_locally.sh ghcr.io/super-linter/super-linter:slim-v8",
@@ -34,7 +34,6 @@
     "@astrojs/starlight": "^0.42.7",
     "astro": "^7.4.12",
     "ejs": "6.0.1",
-    "firebase-tools": "^15.36.0",
     "fs-extra": "11.4.1",
     "highcharts": "11.4.9",
     "htmlhint": "^1.9.2",
@@ -48,6 +47,9 @@
     "web-vitals": "6.2.2",
     "xml-js": "1.6.11",
     "zod": "^4.6.5"
+  },
+  "overrides": {
+    "glob": "^14.0.6"
   },
   "engines": {
     "node": ">=26.0.0"
