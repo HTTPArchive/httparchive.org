@@ -81,12 +81,12 @@ jobs:
         github.actor != 'dependabot[bot]'
       id: firebase-preview
       run: |
+        set -o pipefail
         CHANNEL_ID="pr${{ github.event.pull_request.number }}-${{ github.head_ref }}"
         CHANNEL_ID="${CHANNEL_ID//[^a-zA-Z0-9_-]/-}"
         CHANNEL_ID="${CHANNEL_ID:0:30}"
-        OUTPUT=$(npx -y firebase-tools@latest hosting:channel:deploy "$CHANNEL_ID" --expires 7d --project httparchive --non-interactive)
-        echo "$OUTPUT"
-        PREVIEW_URL=$(echo "$OUTPUT" | grep -oE 'https://[^ ]+\.web\.app' | head -n 1 || true)
+        npx -y firebase-tools@latest hosting:channel:deploy "$CHANNEL_ID" --expires 7d --project httparchive --non-interactive --debug 2>&1 | tee /tmp/firebase-deploy.log
+        PREVIEW_URL=$(grep -oE 'https://[^ ]+\.web\.app' /tmp/firebase-deploy.log | head -n 1 || true)
         echo "url=$PREVIEW_URL" >> "$GITHUB_OUTPUT"
 
     - name: Comment Preview URL on PR
