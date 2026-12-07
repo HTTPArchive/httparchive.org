@@ -72,7 +72,7 @@ function discoverPaths(dir) {
 export function fingerprint(pagePath) {
   if (pagePath === '/docs' || pagePath.startsWith('/docs/')) {
     const mdPath = path.join(DIST_DIR, `${pagePath.slice(1)}.md`);
-    const content = readFileSync(mdPath, 'utf8');
+    const content = readFileSync(mdPath, 'utf8').replace(/\/_astro\/[^"'\s)]+/g, '/_astro/ASSET');
     return createHash('sha256').update(content).digest('hex').slice(0, 16);
   }
   const htmlPath = path.join(
