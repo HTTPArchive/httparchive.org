@@ -39,6 +39,25 @@ const GROUP_COLORS = {
   Other: '#64748b',
 };
 
+export const CWV_TIERS = [
+  { id: 'good', label: 'Good CWV (≥60%)', shortLabel: '≥60%', color: '#38894f' },
+  { id: 'mid', label: 'Moderate CWV (40–59%)', shortLabel: '40–59%', color: '#ba8d1e' },
+  { id: 'poor', label: 'Poor CWV (<40%)', shortLabel: '<40%', color: '#c94635' },
+  { id: 'unknown', label: 'No CrUX data', shortLabel: 'N/A', color: '#64748b' },
+];
+
+export const CWV_TIER_MAP = new Map(CWV_TIERS.map((t) => [t.id, t]));
+
+export function getCwvTier(cwvPct) {
+  if (cwvPct === null || cwvPct === undefined || Number.isNaN(Number(cwvPct))) {
+    return 'unknown';
+  }
+  const val = Number(cwvPct);
+  if (val >= 60) return 'good';
+  if (val >= 40) return 'mid';
+  return 'poor';
+}
+
 function mulberry32(seed) {
   let a = seed >>> 0;
   return function () {
@@ -287,6 +306,10 @@ export function buildLandscapeData(landscapeRows, techApiRows) {
     const categories = apiMeta.category
       ? String(apiMeta.category).split(',').map((c) => c.trim()).filter(Boolean)
       : [];
+    const cwv = row.cwv !== null && row.cwv !== undefined ? Number(row.cwv) : null;
+    const lcp = row.lcp !== null && row.lcp !== undefined ? Number(row.lcp) : null;
+    const inp = row.inp !== null && row.inp !== undefined ? Number(row.inp) : null;
+    const cls = row.cls !== null && row.cls !== undefined ? Number(row.cls) : null;
 
     return {
       id: row.technology,
@@ -294,6 +317,11 @@ export function buildLandscapeData(landscapeRows, techApiRows) {
       origins: Number(row.origins),
       rank: index + 1,
       momPct: row.mom_pct !== null && row.mom_pct !== undefined ? Number(row.mom_pct) : null,
+      cwv,
+      lcp,
+      inp,
+      cls,
+      cwvTier: getCwvTier(cwv),
       group,
       groups: mappedGroups,
       categories,
@@ -336,6 +364,11 @@ export function buildLandscapeData(landscapeRows, techApiRows) {
 
   const layout = computeLayout(nodes, edges);
 
+  const cwvCounts = new Map(CWV_TIERS.map((t) => [t.id, 0]));
+  for (const n of nodes) {
+    cwvCounts.set(n.cwvTier, (cwvCounts.get(n.cwvTier) || 0) + 1);
+  }
+
   return {
     meta: {
       date: sortedRows[0]?.date || null,
@@ -347,6 +380,7 @@ export function buildLandscapeData(landscapeRows, techApiRows) {
       worldHeight: WORLD_HEIGHT,
       contours: layout.contours,
       groups: layout.groups,
+      cwvTiers: CWV_TIERS.map((t) => ({ ...t, count: cwvCounts.get(t.id) || 0 })),
     },
     nodes,
     edges,

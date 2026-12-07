@@ -1,4 +1,5 @@
 import { Constants } from '../utils/constants.js';
+import { CWV_TIER_MAP } from './layout.js';
 
 function formatOrigins(n) {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
@@ -49,9 +50,9 @@ export class LandscapeTooltip {
       if (toggleBtn) {
         this.collapsed = !this.collapsed;
         if (this._lastArgs) {
-          const { node, adjacency, groupColorMap, totalNodes, screenX, screenY, containerRect, pinned } =
+          const { node, adjacency, groupColorMap, totalNodes, screenX, screenY, containerRect, pinned, colorMode } =
             this._lastArgs;
-          this.show(node, adjacency, groupColorMap, totalNodes, screenX, screenY, containerRect, pinned);
+          this.show(node, adjacency, groupColorMap, totalNodes, screenX, screenY, containerRect, pinned, colorMode);
         }
         return;
       }
@@ -63,9 +64,9 @@ export class LandscapeTooltip {
     });
   }
 
-  show(node, adjacency, groupColorMap, totalNodes, screenX, screenY, containerRect, pinned = false) {
+  show(node, adjacency, groupColorMap, totalNodes, screenX, screenY, containerRect, pinned = false, colorMode = 'cwv') {
     this.pinned = pinned;
-    this._lastArgs = { node, adjacency, groupColorMap, totalNodes, screenX, screenY, containerRect, pinned };
+    this._lastArgs = { node, adjacency, groupColorMap, totalNodes, screenX, screenY, containerRect, pinned, colorMode };
     this.el.classList.toggle('is-pinned', pinned);
     this.el.classList.toggle('is-collapsed', pinned && this.collapsed);
     this.el.style.pointerEvents = pinned ? 'auto' : 'none';
@@ -73,12 +74,14 @@ export class LandscapeTooltip {
     if (
       this.currentId !== node.id ||
       this._lastPinned !== pinned ||
-      this._lastCollapsed !== this.collapsed
+      this._lastCollapsed !== this.collapsed ||
+      this._lastColorMode !== colorMode
     ) {
       this.currentId = node.id;
       this._lastPinned = pinned;
       this._lastCollapsed = this.collapsed;
-      this.el.innerHTML = this._buildHtml(node, adjacency, groupColorMap, totalNodes, pinned);
+      this._lastColorMode = colorMode;
+      this.el.innerHTML = this._buildHtml(node, adjacency, groupColorMap, totalNodes, pinned, colorMode);
     }
 
     this.el.classList.remove('hidden');
@@ -123,8 +126,10 @@ export class LandscapeTooltip {
     this.el.classList.remove('is-pinned', 'is-collapsed');
   }
 
-  _buildHtml(node, adjacency, groupColorMap, totalNodes, pinned) {
+  _buildHtml(node, adjacency, groupColorMap, totalNodes, pinned, colorMode = 'cwv') {
     const groupColor = groupColorMap.get(node.group) || '#64748b';
+    const cwvColor = CWV_TIER_MAP.get(node.cwvTier)?.color || '#64748b';
+    const medallionColor = colorMode === 'cwv' ? cwvColor : groupColor;
     const nodeGroups = Array.isArray(node.groups) && node.groups.length > 0 ? node.groups : [node.group];
     const groupBadgesHtml = nodeGroups
       .map(
@@ -152,12 +157,23 @@ export class LandscapeTooltip {
         </div>`
       : '';
 
+    const hasCwv = node.cwv !== null && node.cwv !== undefined;
+    const cwvClass = node.cwvTier === 'good' || node.cwvTier === 'mid' || node.cwvTier === 'poor' ? `tl-cwv-${node.cwvTier}` : 'tl-mom-neutral';
+    const cwvHtml = hasCwv ? `<strong class="${cwvClass}">${node.cwv}%</strong>` : '<span class="tl-mom-neutral">—</span>';
+    const subMetrics = [
+      node.lcp !== null && node.lcp !== undefined ? `LCP ${node.lcp}%` : null,
+      node.inp !== null && node.inp !== undefined ? `INP ${node.inp}%` : null,
+      node.cls !== null && node.cls !== undefined ? `CLS ${node.cls}%` : null,
+    ].filter(Boolean);
+
     const statsHtml = `
       <div class="tl-stats">
+        <div><span class="tl-stat-label">Good CWV</span>${cwvHtml}</div>
         <div><span class="tl-stat-label">Origins</span><strong>${formatOrigins(node.origins)}</strong> <small>(${node.origins.toLocaleString()})</small></div>
         <div><span class="tl-stat-label">Rank</span><strong>#${node.rank}</strong> <small>/ ${totalNodes.toLocaleString()}</small></div>
         <div><span class="tl-stat-label">MoM</span>${momHtml}</div>
-      </div>`;
+      </div>
+      ${subMetrics.length > 0 ? `<div class="tl-cwv-breakdown">Mobile pass rate: ${subMetrics.join(' · ')}</div>` : ''}`;
 
     if (pinned && this.collapsed) {
       const totalLinks =
@@ -165,9 +181,10 @@ export class LandscapeTooltip {
         (adjacency.requires?.length || 0) +
         (adjacency.impliedBy?.length || 0) +
         (adjacency.requiredBy?.length || 0);
+      const cwvPart = hasCwv ? `${node.cwv}% CWV · ` : '';
       return `
         <div class="tl-header">
-          <div class="tl-medallion" style="border-color: ${escapeHtml(groupColor)};">
+          <div class="tl-medallion" style="border-color: ${escapeHtml(medallionColor)};">
             ${iconUrl ? `<img src="${iconUrl}" alt="" width="24" height="24" loading="lazy" />` : `<span>${escapeHtml(node.name.slice(0, 2).toUpperCase())}</span>`}
           </div>
           <div class="tl-title-block">
@@ -175,7 +192,7 @@ export class LandscapeTooltip {
               <strong>${escapeHtml(node.name)}</strong>
               ${groupBadgesHtml}
             </div>
-            <div class="tl-cats">${formatOrigins(node.origins)} origins · #${node.rank} · ${totalLinks} links</div>
+            <div class="tl-cats">${cwvPart}${formatOrigins(node.origins)} origins · #${node.rank} · ${totalLinks} links</div>
           </div>
           ${headerControls}
         </div>
@@ -224,7 +241,7 @@ export class LandscapeTooltip {
 
     return `
       <div class="tl-header">
-        <div class="tl-medallion" style="border-color: ${escapeHtml(groupColor)};">
+        <div class="tl-medallion" style="border-color: ${escapeHtml(medallionColor)};">
           ${iconUrl ? `<img src="${iconUrl}" alt="" width="24" height="24" loading="lazy" />` : `<span>${escapeHtml(node.name.slice(0, 2).toUpperCase())}</span>`}
         </div>
         <div class="tl-title-block">

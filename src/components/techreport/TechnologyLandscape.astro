@@ -12,7 +12,7 @@ import '../../styles/techreport/landscape.css';
       <div class="landscape-hud-top">
         <div class="landscape-title-group">
           <p class="landscape-section-subtitle">
-            Technology landscape · 1,000+ origins grouped by category and sized by adoption
+            Core Web Vitals technology landscape
           </p>
           <p id="landscape-meta-stats" class="landscape-meta-stats">Loading technology map…</p>
         </div>
@@ -29,49 +29,26 @@ import '../../styles/techreport/landscape.css';
             <div id="landscape-search-results" class="landscape-search-results hidden" role="listbox"></div>
           </div>
 
-          <div class="landscape-toggles">
-            <div class="toggle-with-tip">
-              <label>
-                <input type="checkbox" id="toggle-implies" checked />
-                <span class="link-swatch"></span>
-                Implies
-              </label>
-              <button
-                type="button"
-                class="tl-info-tip"
-                aria-label="What does Implies mean?"
-                data-tip="Detecting a technology automatically implies the target is also present (e.g. WordPress implies PHP and MySQL)."
-              >?</button>
-            </div>
+          <select id="landscape-group-filter" class="landscape-group-select" aria-label="Filter by category group">
+            <option value="">All groups</option>
+          </select>
 
-            <div class="toggle-with-tip">
-              <label>
-                <input type="checkbox" id="toggle-requires" checked />
-                <span class="link-swatch is-dashed"></span>
-                Requires
-              </label>
-              <button
-                type="button"
-                class="tl-info-tip"
-                aria-label="What does Requires mean?"
-                data-tip="A technology is only detected when the target technology is also present on the page (e.g. WooCommerce requires WordPress)."
-              >?</button>
-            </div>
-
-            <label title="Hide background links until hovering or selecting a technology">
-              <input type="checkbox" id="toggle-hover-links" />
-              Links on hover only
-            </label>
+          <div class="landscape-mode-switch" role="group" aria-label="Color technologies by">
+            <button type="button" id="color-mode-cwv" class="mode-btn is-active" aria-pressed="true">CWV</button>
+            <button type="button" id="color-mode-group" class="mode-btn" aria-pressed="false">Group</button>
           </div>
         </div>
       </div>
 
-      <div id="landscape-legend" class="landscape-legend" aria-label="Filter by category group"></div>
+      <div id="landscape-legend" class="landscape-legend" aria-label="Filter landscape"></div>
     </div>
 
     <div id="landscape-stage" class="landscape-stage" aria-label="Interactive technology landscape canvas">
       <canvas id="landscape-canvas"></canvas>
-      <div id="landscape-loading" class="landscape-loading">Loading 1,691 technologies…</div>
+      <div id="landscape-loading" class="landscape-loading">Loading technologies…</div>
+      <div id="landscape-scroll-hint" class="landscape-scroll-hint hidden" aria-hidden="true">
+        Hold Ctrl / ⌘ + scroll to zoom
+      </div>
 
       <div class="landscape-zoom-controls" aria-label="Zoom controls">
         <button type="button" id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>

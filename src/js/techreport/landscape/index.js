@@ -4,7 +4,7 @@ import { Viewport } from './viewport.js';
 import { IconLoader } from './iconLoader.js';
 import { LandscapeRenderer } from './renderer.js';
 import { LandscapeTooltip } from './tooltip.js';
-import { buildLandscapeData } from './layout.js';
+import { buildLandscapeData, CWV_TIER_MAP } from './layout.js';
 
 async function boot() {
   const canvas = document.getElementById('landscape-canvas');
@@ -15,10 +15,10 @@ async function boot() {
   const searchInput = document.getElementById('landscape-search');
   const searchResults = document.getElementById('landscape-search-results');
   const statsEl = document.getElementById('landscape-meta-stats');
-
-  const toggleImplies = document.getElementById('toggle-implies');
-  const toggleRequires = document.getElementById('toggle-requires');
-  const toggleHoverLinks = document.getElementById('toggle-hover-links');
+  const groupSelect = document.getElementById('landscape-group-filter');
+  const colorCwvBtn = document.getElementById('color-mode-cwv');
+  const colorGroupBtn = document.getElementById('color-mode-group');
+  const scrollHintEl = document.getElementById('landscape-scroll-hint');
 
   if (!canvas || !stage) return;
 
@@ -86,13 +86,28 @@ async function boot() {
     viewport,
     iconLoader,
     activeGroup: null,
+    activeCwvTier: null,
+    colorMode: 'cwv',
     hoveredNode: null,
     selectedNode: null,
     neighborSet: new Set(),
     showImplies: true,
     showRequires: true,
-    hoverOnlyLinks: false,
+    hoverOnlyLinks: true,
   };
+
+  function matchesFilters(node) {
+    if (
+      state.activeGroup &&
+      !(node.groups ? node.groups.includes(state.activeGroup) : node.group === state.activeGroup)
+    ) {
+      return false;
+    }
+    if (state.activeCwvTier && node.cwvTier !== state.activeCwvTier) {
+      return false;
+    }
+    return true;
+  }
 
   function updateNeighbors() {
     state.neighborSet.clear();
@@ -111,6 +126,10 @@ async function boot() {
     else url.searchParams.delete('tech');
     if (state.activeGroup) url.searchParams.set('group', state.activeGroup);
     else url.searchParams.delete('group');
+    if (state.colorMode === 'group') url.searchParams.set('color', 'group');
+    else url.searchParams.delete('color');
+    if (state.activeCwvTier) url.searchParams.set('cwv', state.activeCwvTier);
+    else url.searchParams.delete('cwv');
     history.replaceState(null, '', url.pathname + url.search);
   }
 
@@ -138,7 +157,8 @@ async function boot() {
       screen.x,
       screen.y,
       rect,
-      pinned
+      pinned,
+      state.colorMode
     );
   }
 
@@ -164,35 +184,97 @@ async function boot() {
     );
   }
 
-  // Populate header stats & category group pills
+  // Populate header stats, group select, & dynamic legend
   if (statsEl) {
-    statsEl.textContent = `${meta.totalNodes.toLocaleString()} technologies (≥1,000 origins) · ${meta.totalEdges.toLocaleString()} links · Crawl ${meta.date}`;
+    statsEl.textContent = `${meta.totalNodes.toLocaleString()} technologies (≥1,000 origins) · sized by mobile adoption, colored by Good CWV % · Crawl ${meta.date}`;
   }
 
-  if (legendEl) {
-    legendEl.innerHTML = meta.groups
-      .map(
-        (g) => `
-      <button type="button" class="legend-pill" data-group="${g.id}">
-        <span class="legend-dot" style="background-color: ${g.color};"></span>
-        <span>${g.name}</span>
-        <small>${g.matchCount ?? g.count}</small>
-      </button>`
-      )
-      .join('');
-
-    legendEl.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-group]');
-      if (!btn) return;
-      const group = btn.getAttribute('data-group');
-      state.activeGroup = state.activeGroup === group ? null : group;
-      for (const pill of legendEl.querySelectorAll('.legend-pill')) {
-        pill.classList.toggle('is-active', pill.getAttribute('data-group') === state.activeGroup);
-      }
+  if (groupSelect) {
+    for (const g of meta.groups) {
+      const opt = document.createElement('option');
+      opt.value = g.id;
+      opt.textContent = `${g.name} (${g.matchCount ?? g.count})`;
+      groupSelect.appendChild(opt);
+    }
+    groupSelect.addEventListener('change', () => {
+      state.activeGroup = groupSelect.value || null;
+      if (state.colorMode === 'group') renderLegend();
       syncUrl();
       requestRender();
     });
   }
+
+  function renderLegend() {
+    if (!legendEl) return;
+    if (state.colorMode === 'cwv') {
+      const tiers = (meta.cwvTiers || []).filter((t) => t.count > 0);
+      legendEl.innerHTML = tiers
+        .map(
+          (t) => `
+        <button type="button" class="legend-pill${state.activeCwvTier === t.id ? ' is-active' : ''}" data-cwv-tier="${t.id}">
+          <span class="legend-dot" style="background-color: ${t.color};"></span>
+          <span>${t.label}</span>
+          <small>${t.count}</small>
+        </button>`
+        )
+        .join('');
+    } else {
+      legendEl.innerHTML = meta.groups
+        .map(
+          (g) => `
+        <button type="button" class="legend-pill${state.activeGroup === g.id ? ' is-active' : ''}" data-group="${g.id}">
+          <span class="legend-dot" style="background-color: ${g.color};"></span>
+          <span>${g.name}</span>
+          <small>${g.matchCount ?? g.count}</small>
+        </button>`
+        )
+        .join('');
+    }
+  }
+
+  if (legendEl) {
+    renderLegend();
+    legendEl.addEventListener('click', (e) => {
+      const cwvBtn = e.target.closest('[data-cwv-tier]');
+      if (cwvBtn) {
+        const tier = cwvBtn.getAttribute('data-cwv-tier');
+        state.activeCwvTier = state.activeCwvTier === tier ? null : tier;
+        renderLegend();
+        syncUrl();
+        requestRender();
+        return;
+      }
+      const groupBtn = e.target.closest('[data-group]');
+      if (groupBtn) {
+        const group = groupBtn.getAttribute('data-group');
+        state.activeGroup = state.activeGroup === group ? null : group;
+        if (groupSelect) groupSelect.value = state.activeGroup || '';
+        renderLegend();
+        syncUrl();
+        requestRender();
+      }
+    });
+  }
+
+  function setColorMode(mode) {
+    state.colorMode = mode;
+    if (mode === 'group') {
+      state.activeCwvTier = null;
+    }
+    colorCwvBtn?.classList.toggle('is-active', mode === 'cwv');
+    colorCwvBtn?.setAttribute('aria-pressed', String(mode === 'cwv'));
+    colorGroupBtn?.classList.toggle('is-active', mode === 'group');
+    colorGroupBtn?.setAttribute('aria-pressed', String(mode === 'group'));
+    renderLegend();
+    syncUrl();
+    if (state.selectedNode) {
+      showTooltipFor(state.selectedNode, true);
+    }
+    requestRender();
+  }
+
+  colorCwvBtn?.addEventListener('click', () => setColorMode('cwv'));
+  colorGroupBtn?.addEventListener('click', () => setColorMode('group'));
 
   // Search combobox
   if (searchInput && searchResults) {
@@ -211,14 +293,22 @@ async function boot() {
         searchResults.innerHTML = '<div class="search-empty">No matching technologies ≥1,000 origins</div>';
       } else {
         searchResults.innerHTML = matches
-          .map(
-            (n) => `
+          .map((n) => {
+            const dotColor =
+              state.colorMode === 'cwv'
+                ? CWV_TIER_MAP.get(n.cwvTier)?.color || '#64748b'
+                : groupColorMap.get(n.group);
+            const sub =
+              n.cwv !== null && n.cwv !== undefined
+                ? `${n.cwv}% CWV · ${n.origins.toLocaleString()}`
+                : n.origins.toLocaleString();
+            return `
           <button type="button" class="search-item" data-tech="${n.id}">
-            <span class="legend-dot" style="background-color: ${groupColorMap.get(n.group)};"></span>
+            <span class="legend-dot" style="background-color: ${dotColor};"></span>
             <span class="search-name">${n.name}</span>
-            <small>${n.origins.toLocaleString()}</small>
-          </button>`
-          )
+            <small>${sub}</small>
+          </button>`;
+          })
           .join('');
       }
       searchResults.classList.remove('hidden');
@@ -245,19 +335,7 @@ async function boot() {
     });
   }
 
-  // Link & zoom controls
-  toggleImplies?.addEventListener('change', () => {
-    state.showImplies = toggleImplies.checked;
-    requestRender();
-  });
-  toggleRequires?.addEventListener('change', () => {
-    state.showRequires = toggleRequires.checked;
-    requestRender();
-  });
-  toggleHoverLinks?.addEventListener('change', () => {
-    state.hoverOnlyLinks = toggleHoverLinks.checked;
-    requestRender();
-  });
+  // Zoom controls
 
   document.getElementById('zoom-in')?.addEventListener('click', () => {
     viewport.zoomAt(renderer.viewW / 2, renderer.viewH / 2, 1.35);
@@ -310,11 +388,7 @@ async function boot() {
     }
 
     const w = viewport.screenToWorld(sx, sy);
-    const hit = spatial.hitTest(
-      w.x,
-      w.y,
-      (n) => !state.activeGroup || (n.groups ? n.groups.includes(state.activeGroup) : n.group === state.activeGroup)
-    );
+    const hit = spatial.hitTest(w.x, w.y, matchesFilters);
     if (hit !== state.hoveredNode) {
       state.hoveredNode = hit;
       canvas.style.cursor = hit ? 'pointer' : 'grab';
@@ -334,7 +408,8 @@ async function boot() {
           sx,
           sy,
           rect,
-          false
+          false,
+          state.colorMode
         );
       } else {
         tooltip.hide();
@@ -356,11 +431,7 @@ async function boot() {
       const sx = e.clientX - rect.left;
       const sy = e.clientY - rect.top;
       const w = viewport.screenToWorld(sx, sy);
-      const hit = spatial.hitTest(
-        w.x,
-        w.y,
-        (n) => !state.activeGroup || (n.groups ? n.groups.includes(state.activeGroup) : n.group === state.activeGroup)
-      );
+      const hit = spatial.hitTest(w.x, w.y, matchesFilters);
       if (hit) {
         state.selectedNode = hit;
         updateNeighbors();
@@ -376,9 +447,23 @@ async function boot() {
     }
   });
 
+  let scrollHintTimer = null;
+  function showScrollHint() {
+    if (!scrollHintEl) return;
+    scrollHintEl.classList.remove('hidden');
+    clearTimeout(scrollHintTimer);
+    scrollHintTimer = setTimeout(() => {
+      scrollHintEl.classList.add('hidden');
+    }, 1600);
+  }
+
   canvas.addEventListener(
     'wheel',
     (e) => {
+      if (!e.ctrlKey && !e.metaKey) {
+        showScrollHint();
+        return;
+      }
       e.preventDefault();
       const rect = canvas.getBoundingClientRect();
       const sx = e.clientX - rect.left;
@@ -417,12 +502,22 @@ async function boot() {
     attributeFilter: ['data-theme'],
   });
 
-  // Apply initial URL params (?group= & ?tech=)
+  // Apply initial URL params (?group=, ?color=, ?cwv=, & ?tech=)
   const params = new URLSearchParams(window.location.search);
+  const initColor = params.get('color');
+  if (initColor === 'group') {
+    setColorMode('group');
+  }
+  const initCwv = params.get('cwv');
+  if (initCwv && CWV_TIER_MAP.has(initCwv) && state.colorMode === 'cwv') {
+    state.activeCwvTier = initCwv;
+    renderLegend();
+  }
   const initGroup = params.get('group');
   if (initGroup && groupColorMap.has(initGroup)) {
     state.activeGroup = initGroup;
-    legendEl?.querySelector(`[data-group="${initGroup}"]`)?.classList.add('is-active');
+    if (groupSelect) groupSelect.value = initGroup;
+    if (state.colorMode === 'group') renderLegend();
   }
   const initTech = params.get('tech');
   if (initTech && nodeById.has(initTech)) {

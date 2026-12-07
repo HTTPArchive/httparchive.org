@@ -1,8 +1,9 @@
 /**
  * HiDPI 2D Canvas renderer for the HTTP Archive Technology Landscape.
- * Renders adoption contour lines, category group columns, thin Bézier dependency arcs,
+ * Renders adoption contour lines, category group columns, hover-only Bézier dependency arcs,
  * and uniform circular medallions with semantic zoom (LOD).
  */
+import { CWV_TIER_MAP } from './layout.js';
 function getThemePalette() {
   const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
   return isDark
@@ -75,6 +76,8 @@ export class LandscapeRenderer {
       viewport,
       iconLoader,
       activeGroup,
+      activeCwvTier,
+      colorMode,
       hoveredNode,
       selectedNode,
       neighborSet,
@@ -270,15 +273,19 @@ export class LandscapeRenderer {
       const isFocus = focusNode && n.id === focusNode.id;
       const isNeighbor = hasFocus && neighborSet.has(n.id);
       const matchesActiveGroup = !activeGroup || (n.groups ? n.groups.includes(activeGroup) : n.group === activeGroup);
-      const isDimmedByGroup = activeGroup && !matchesActiveGroup;
+      const matchesCwvTier = !activeCwvTier || n.cwvTier === activeCwvTier;
+      const isDimmedByFilter = (activeGroup && !matchesActiveGroup) || (activeCwvTier && !matchesCwvTier);
       const isSecondaryGroupMatch = activeGroup && matchesActiveGroup && n.group !== activeGroup;
       const isDimmedByFocus = hasFocus && !isFocus && !isNeighbor;
 
-      const alpha = isDimmedByGroup ? 0.1 : isDimmedByFocus ? 0.16 : 1;
+      const alpha = isDimmedByFilter ? 0.1 : isDimmedByFocus ? 0.16 : 1;
       ctx.globalAlpha = alpha;
 
       const screenR = n.r * scale;
-      const color = groupColorMap.get(n.group) || '#64748b';
+      const color =
+        colorMode === 'cwv'
+          ? CWV_TIER_MAP.get(n.cwvTier)?.color || '#64748b'
+          : groupColorMap.get(n.group) || '#64748b';
 
       // Secondary-group accent halo when highlighting across columns
       if (isSecondaryGroupMatch && !isFocus) {
