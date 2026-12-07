@@ -430,7 +430,7 @@
   height: 36px;
   border-radius: 50%;
   border: 3px solid #64748b;
-  background: #ffffff;
+  background: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -470,7 +470,7 @@
 }
 
 .tl-group-badge {
-  color: #ffffff;
+  color: #fff;
   font-size: 0.6875rem;
   font-weight: 600;
   padding: 0.1rem 0.45rem;
@@ -611,7 +611,7 @@ button.tl-chip:hover {
   font-size: 0.75rem;
   padding: 0.35rem 0.65rem;
   text-decoration: none;
-  color: #ffffff;
+  color: #fff;
 }
 
 .tl-btn-secondary {
