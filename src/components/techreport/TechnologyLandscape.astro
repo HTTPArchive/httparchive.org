@@ -1,0 +1,89 @@
+---
+/**
+ * TechnologyLandscape.astro
+ * Interactive canvas visualization of >=1,000-origin technologies, category groups,
+ * and implies/requires relationships, embedded on the Tech Report landing page.
+ */
+import '../../styles/techreport/landscape.css';
+---
+<section class="landscape-section block-l" id="landscape" aria-label="Technology landscape">
+  <div class="landscape-shell">
+    <div class="landscape-hud" aria-label="Technology landscape controls">
+      <div class="landscape-hud-top">
+        <div class="landscape-title-group">
+          <p class="landscape-section-subtitle">
+            Technology landscape · 1,000+ origins grouped by category and sized by adoption
+          </p>
+          <p id="landscape-meta-stats" class="landscape-meta-stats">Loading technology map…</p>
+        </div>
+
+        <div class="landscape-controls">
+          <div class="landscape-search-wrap">
+            <input
+              id="landscape-search"
+              type="search"
+              placeholder="Find technology or category…"
+              autocomplete="off"
+              aria-label="Find technology or category"
+            />
+            <div id="landscape-search-results" class="landscape-search-results hidden" role="listbox"></div>
+          </div>
+
+          <div class="landscape-toggles">
+            <div class="toggle-with-tip">
+              <label>
+                <input type="checkbox" id="toggle-implies" checked />
+                <span class="link-swatch"></span>
+                Implies
+              </label>
+              <button
+                type="button"
+                class="tl-info-tip"
+                aria-label="What does Implies mean?"
+                data-tip="Detecting a technology automatically implies the target is also present (e.g. WordPress implies PHP and MySQL)."
+              >?</button>
+            </div>
+
+            <div class="toggle-with-tip">
+              <label>
+                <input type="checkbox" id="toggle-requires" checked />
+                <span class="link-swatch is-dashed"></span>
+                Requires
+              </label>
+              <button
+                type="button"
+                class="tl-info-tip"
+                aria-label="What does Requires mean?"
+                data-tip="A technology is only detected when the target technology is also present on the page (e.g. WooCommerce requires WordPress)."
+              >?</button>
+            </div>
+
+            <label title="Hide background links until hovering or selecting a technology">
+              <input type="checkbox" id="toggle-hover-links" />
+              Links on hover only
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div id="landscape-legend" class="landscape-legend" aria-label="Filter by category group"></div>
+    </div>
+
+    <div id="landscape-stage" class="landscape-stage" aria-label="Interactive technology landscape canvas">
+      <canvas id="landscape-canvas"></canvas>
+      <div id="landscape-loading" class="landscape-loading">Loading 1,691 technologies…</div>
+
+      <div class="landscape-zoom-controls" aria-label="Zoom controls">
+        <button type="button" id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
+        <button type="button" id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
+        <button type="button" id="zoom-reset" title="Fit all technologies" aria-label="Reset view">Fit</button>
+      </div>
+
+      <div id="landscape-tooltip" class="landscape-tooltip hidden" role="dialog" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import '../../js/techreport/landscape/index.js';
+</script>
