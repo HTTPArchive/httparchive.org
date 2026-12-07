@@ -4,6 +4,16 @@
  * and uniform circular medallions with semantic zoom (LOD).
  */
 import { CWV_TIER_MAP } from './layout.js';
+const SHORT_GROUP_LABELS = {
+  'Web development': 'Web dev',
+  Communication: 'Comms',
+  Security: 'Sec.',
+  Utilities: 'Util.',
+  Privacy: 'Priv.',
+  Analytics: 'Analyt.',
+  Marketing: 'Mktg',
+};
+
 function getThemePalette() {
   const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
   return isDark
@@ -110,7 +120,7 @@ export class LandscapeRenderer {
     if (meta.groups) {
       ctx.lineWidth = 1 / scale;
       ctx.strokeStyle = palette.bandDivider;
-      ctx.font = `600 ${Math.max(11 / scale, 22)}px "Open Sans", sans-serif`;
+      ctx.font = `600 ${Math.max(9.5 / scale, 18)}px "Open Sans", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
 
@@ -122,33 +132,43 @@ export class LandscapeRenderer {
           ctx.lineTo(g.xStart - 12, meta.worldHeight - 40);
           ctx.stroke();
         }
-        const labelText = g.name.toUpperCase();
         const bandWidthWorld = g.xEnd - g.xStart;
-        const textWidthWorld = ctx.measureText(labelText).width;
-        if (textWidthWorld <= bandWidthWorld - 12 / scale) {
+        const maxW = bandWidthWorld - 6 / scale;
+        let labelText = g.name.toUpperCase();
+        if (ctx.measureText(labelText).width > maxW && SHORT_GROUP_LABELS[g.name]) {
+          labelText = SHORT_GROUP_LABELS[g.name].toUpperCase();
+        }
+        while (labelText.length > 3 && ctx.measureText(labelText).width > maxW) {
+          labelText = `${labelText.slice(0, -2)}.`;
+        }
+        if (ctx.measureText(labelText).width <= maxW) {
           ctx.fillStyle = activeGroup && activeGroup !== g.id ? palette.bandDivider : palette.bandLabel;
           ctx.fillText(labelText, g.xCenter, 46);
         }
       }
     }
 
-    // 2. Horizontal adoption contour lines (largest at bottom)
+    // 2. Horizontal adoption contour lines (largest at top) with dedicated left gutter
     if (meta.contours) {
       ctx.lineWidth = 1 / scale;
       ctx.setLineDash([6 / scale, 6 / scale]);
-      ctx.font = `600 ${Math.max(11 / scale, 18)}px "Open Sans", sans-serif`;
+      ctx.font = `600 ${Math.max(9.5 / scale, 18)}px "Open Sans", sans-serif`;
       ctx.textAlign = 'left';
-      ctx.textBaseline = 'bottom';
 
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = palette.bandLabel;
+      ctx.fillText('ORIGINS', 48, 46);
+
+      ctx.textBaseline = 'middle';
       for (const c of meta.contours) {
         ctx.strokeStyle = palette.contourLine;
         ctx.beginPath();
-        ctx.moveTo(40, c.y);
-        ctx.lineTo(meta.worldWidth - 40, c.y);
+        ctx.moveTo(200, c.y);
+        ctx.lineTo(meta.worldWidth - 60, c.y);
         ctx.stroke();
 
         ctx.fillStyle = palette.contourText;
-        ctx.fillText(`${c.label}+ origins`, 48, c.y - 6 / scale);
+        ctx.fillText(`${c.label}+`, 48, c.y);
       }
       ctx.setLineDash([]);
     }
@@ -305,15 +325,15 @@ export class LandscapeRenderer {
         ctx.stroke();
       }
 
-      if (screenR < 6.5) {
+      if (screenR < 10) {
         // Ultra-fast LOD dot when zoomed far out
         ctx.beginPath();
         ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
         ctx.fillStyle = color;
         ctx.fill();
       } else {
-        // Uniform circular medallion: colored outer ring + crisp white inner disk
-        const ringW = Math.max(1.8 / scale, n.r * 0.14);
+        // Uniform circular medallion: bold colored outer ring + crisp white inner disk
+        const ringW = Math.max(2.6 / scale, n.r * 0.2);
         const innerR = Math.max(1, n.r - ringW * 0.5);
 
         ctx.beginPath();
@@ -325,10 +345,10 @@ export class LandscapeRenderer {
         ctx.strokeStyle = color;
         ctx.stroke();
 
-        // Draw normalized logo inside inscribed safe square
-        const img = screenR >= 8 ? iconLoader.getImage(n.icon) : null;
+        // Draw normalized logo inside inscribed safe square, or always fall back to monogram
+        const img = iconLoader.getImage(n.icon);
         if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
-          const safeBox = innerR * 1.38;
+          const safeBox = innerR * 1.28;
           const aspect = img.naturalWidth / img.naturalHeight;
           let drawW = safeBox;
           let drawH = safeBox;
@@ -344,10 +364,10 @@ export class LandscapeRenderer {
           ctx.clip();
           ctx.drawImage(img, n.x - drawW / 2, n.y - drawH / 2, drawW, drawH);
           ctx.restore();
-        } else if (screenR >= 10) {
+        } else {
           // Crisp fallback monogram
           ctx.fillStyle = color;
-          ctx.font = `700 ${Math.max(8, n.r * 0.58)}px "Open Sans", sans-serif`;
+          ctx.font = `700 ${Math.max(8, n.r * 0.54)}px "Open Sans", sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(getMonogram(n.name), n.x, n.y + n.r * 0.04);

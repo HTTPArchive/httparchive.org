@@ -1,7 +1,8 @@
 const MIN_ORIGINS = 1000;
 const WORLD_WIDTH = 5200;
 const WORLD_HEIGHT = 2600;
-const PAD_X = 140;
+const PAD_LEFT = 240;
+const PAD_RIGHT = 120;
 const PAD_Y = 140;
 const R_MIN = 10;
 const R_MAX = 46;
@@ -86,7 +87,7 @@ function computeLayout(nodes, edges) {
   const weights = activeGroups.map((g) => Math.max(0.6, Math.sqrt(groupCounts.get(g))));
   const totalWeight = weights.reduce((a, b) => a + b, 0);
   const totalGaps = Math.max(0, activeGroups.length - 1) * BAND_GAP;
-  const usableWidth = WORLD_WIDTH - PAD_X * 2 - totalGaps;
+  const usableWidth = WORLD_WIDTH - PAD_LEFT - PAD_RIGHT - totalGaps;
 
   const rawWidths = activeGroups.map((_, idx) => (weights[idx] / totalWeight) * usableWidth);
   const bandWidths = rawWidths.map((w) => Math.max(MIN_BAND_WIDTH, w));
@@ -105,7 +106,7 @@ function computeLayout(nodes, edges) {
   }
 
   const groupMeta = new Map();
-  let cursorX = PAD_X;
+  let cursorX = PAD_LEFT;
   activeGroups.forEach((g, idx) => {
     const bandW = bandWidths[idx];
     const xStart = cursorX;
@@ -196,8 +197,8 @@ function computeLayout(nodes, edges) {
 
   function clampBounds(n) {
     const gm = groupMeta.get(n.group);
-    const minX = gm ? gm.xStart + n.r + 6 : PAD_X * 0.5 + n.r;
-    const maxX = gm ? gm.xEnd - n.r - 6 : WORLD_WIDTH - PAD_X * 0.5 - n.r;
+    const minX = gm ? gm.xStart + n.r + 6 : PAD_LEFT + n.r;
+    const maxX = gm ? gm.xEnd - n.r - 6 : WORLD_WIDTH - PAD_RIGHT - n.r;
     n.x = Math.max(minX, Math.min(maxX, n.x));
     n.y = Math.max(PAD_Y * 0.6 + n.r, Math.min(WORLD_HEIGHT - PAD_Y * 0.6 - n.r, n.y));
   }

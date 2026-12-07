@@ -32,7 +32,7 @@ export class IconLoader {
 
   requestVisible(nodes, viewport, viewW, viewH) {
     const bounds = viewport.getVisibleWorldBounds(viewW, viewH, 120);
-    const minWorldR = 7.5 / viewport.scale;
+    const minWorldR = 9.5 / viewport.scale;
 
     const candidates = [];
     for (let i = 0; i < nodes.length; i++) {

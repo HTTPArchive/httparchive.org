@@ -498,27 +498,27 @@
   border-bottom: 1px solid var(--color-card-border);
 }
 
-.tl-cwv-good {
+.tl-stats strong.tl-cwv-good {
   color: #38894f;
 }
 
-.tl-cwv-mid {
+.tl-stats strong.tl-cwv-mid {
   color: #ba8d1e;
 }
 
-.tl-cwv-poor {
+.tl-stats strong.tl-cwv-poor {
   color: #c94635;
 }
 
-[data-theme="dark"] .tl-cwv-good {
+[data-theme="dark"] .tl-stats strong.tl-cwv-good {
   color: #5eb877;
 }
 
-[data-theme="dark"] .tl-cwv-mid {
+[data-theme="dark"] .tl-stats strong.tl-cwv-mid {
   color: #e2bd5a;
 }
 
-[data-theme="dark"] .tl-cwv-poor {
+[data-theme="dark"] .tl-stats strong.tl-cwv-poor {
   color: #ef7666;
 }
 

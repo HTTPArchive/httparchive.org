@@ -75,7 +75,8 @@ async function boot() {
   };
 
   const iconLoader = new IconLoader(() => requestRender());
-  iconLoader.preloadTop(nodes, 180);
+  iconLoader.preloadTop(nodes, 120);
+  iconLoader.requestVisible(nodes, viewport, renderer.viewW, renderer.viewH);
 
   const state = {
     meta,
@@ -349,6 +350,7 @@ async function boot() {
   });
   document.getElementById('zoom-reset')?.addEventListener('click', () => {
     viewport.fitToBounds(meta.worldWidth, meta.worldHeight, renderer.viewW, renderer.viewH);
+    iconLoader.requestVisible(nodes, viewport, renderer.viewW, renderer.viewH);
     requestRender();
   });
 
@@ -493,6 +495,7 @@ async function boot() {
   // Resize & Theme change listeners
   window.addEventListener('resize', () => {
     renderer.resize();
+    iconLoader.requestVisible(nodes, viewport, renderer.viewW, renderer.viewH);
     requestRender();
   });
 
