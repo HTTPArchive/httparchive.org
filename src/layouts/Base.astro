@@ -3,7 +3,6 @@ import { getReports } from '../utils/reports.js';
 
 import '../styles/bootstrap.min.css';
 import '../styles/styles.css';
-import lastUpdated from '../../config/last_updated.json';
 
 export interface Props {
   title?: string;
@@ -18,32 +17,7 @@ export interface Props {
   customNavigation?: boolean;
 }
 
-const getPageDates = (pathname: string) => {
-  const path = pathname.replace(/^\/|\/$/g, '');
-  let key = '';
-  if (!path) {
-    key = 'index.html';
-  } else if (path === 'faq') {
-    key = 'faq.html';
-  } else if (path === 'about') {
-    key = 'about.html';
-  } else if (path === 'reports') {
-    key = 'reports.html';
-  } else if (path.startsWith('reports/') || path.startsWith('docs/')) {
-    key = path;
-  }
-
-  if (key && (lastUpdated as Record<string, any>)[key]) {
-    return {
-      published: (lastUpdated as Record<string, any>)[key].date_published,
-      modified: (lastUpdated as Record<string, any>)[key].date_modified
-    };
-  }
-  return null;
-};
-
-const pageDates = getPageDates(Astro.url.pathname);
-const defaultDate = new Date().toISOString();
+const defaultDate = `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`;
 const canonicalURL = new URL(Astro.url.pathname.replace(/\/$/, ''), Astro.site);
 
 const {
@@ -54,8 +28,8 @@ const {
   imageWidth = 320,
   imageHeight = 160,
   imageAlt = '',
-  datePublished = pageDates?.published || defaultDate,
-  dateModified = pageDates?.modified || defaultDate,
+  datePublished = defaultDate,
+  dateModified = defaultDate,
   customNavigation = false,
 } = Astro.props;
 

@@ -1,0 +1,202 @@
+{
+  "/": {
+    "hash": "a3e89207b0a96eca",
+    "published": "2018-05-08",
+    "lastmod": "2026-09-14"
+  },
+  "/about": {
+    "hash": "a0d21ee83000280f",
+    "published": "2018-05-08",
+    "lastmod": "2026-07-02"
+  },
+  "/docs": {
+    "hash": "f094f4eee8e1d2e0",
+    "published": "2026-09-14",
+    "lastmod": "2026-10-02"
+  },
+  "/docs/guides/getting-started": {
+    "hash": "74e2c943b3a236b2",
+    "published": "2026-09-14",
+    "lastmod": "2026-09-14"
+  },
+  "/docs/guides/guided-tour": {
+    "hash": "46f36120c597c9d1",
+    "published": "2026-09-14",
+    "lastmod": "2026-10-02"
+  },
+  "/docs/guides/minimizing-costs": {
+    "hash": "14f0e78cb7d33f28",
+    "published": "2026-09-14",
+    "lastmod": "2026-09-14"
+  },
+  "/docs/guides/release-cycle": {
+    "hash": "5ffe42b672174c99",
+    "published": "2026-09-14",
+    "lastmod": "2026-09-14"
+  },
+  "/docs/reference/blobs/lighthouse": {
+    "hash": "8608cd8063127178",
+    "published": "2026-09-14",
+    "lastmod": "2026-09-14"
+  },
+  "/docs/reference/blobs/page-metadata": {
+    "hash": "a5abab903b275a6a",
+    "published": "2026-09-14",
+    "lastmod": "2026-09-14"
+  },
+  "/docs/reference/blobs/page-payload": {
+    "hash": "e93374400598c260",
+    "published": "2026-09-14",
+    "lastmod": "2026-09-14"
+  },
+  "/docs/reference/blobs/page-summary": {
+    "hash": "757ca8ebc09942e4",
+    "published": "2026-09-14",
+    "lastmod": "2026-09-14"
+  },
+  "/docs/reference/blobs/request-payload": {
+    "hash": "748d1c32134696da",
+    "published": "2026-09-14",
+    "lastmod": "2026-09-14"
+  },
+  "/docs/reference/blobs/request-summary": {
+    "hash": "ad006000957140d2",
+    "published": "2026-09-14",
+    "lastmod": "2026-09-14"
+  },
+  "/docs/reference/custom-metrics/other": {
+    "hash": "5195903bbbe3a9a1",
+    "published": "2026-10-02",
+    "lastmod": "2026-10-02"
+  },
+  "/docs/reference/custom-metrics/other/ads": {
+    "hash": "7e955f700af5414e",
+    "published": "2026-10-02",
+    "lastmod": "2026-10-02"
+  },
+  "/docs/reference/custom-metrics/privacy": {
+    "hash": "c167c02aa6b2a31c",
+    "published": "2026-09-14",
+    "lastmod": "2026-10-02"
+  },
+  "/docs/reference/functions/capo": {
+    "hash": "40c6429c7072825c",
+    "published": "2026-09-14",
+    "lastmod": "2026-09-14"
+  },
+  "/docs/reference/functions/get_host_categories": {
+    "hash": "f03e29fd3debf3c8",
+    "published": "2026-09-14",
+    "lastmod": "2026-09-14"
+  },
+  "/docs/reference/functions/get_lcp_lazy": {
+    "hash": "7ab5307b4d99dd96",
+    "published": "2026-09-14",
+    "lastmod": "2026-09-14"
+  },
+  "/docs/reference/functions/get_lcp_priority": {
+    "hash": "76265cad400f47da",
+    "published": "2026-09-14",
+    "lastmod": "2026-09-14"
+  },
+  "/docs/reference/functions/get_origin": {
+    "hash": "12812e46ed1899ef",
+    "published": "2026-09-14",
+    "lastmod": "2026-09-14"
+  },
+  "/docs/reference/structs/custom-metrics": {
+    "hash": "bde0e3344197ef9d",
+    "published": "2026-09-14",
+    "lastmod": "2026-09-14"
+  },
+  "/docs/reference/structs/feature": {
+    "hash": "289f3d594c991498",
+    "published": "2026-09-14",
+    "lastmod": "2026-09-14"
+  },
+  "/docs/reference/structs/header": {
+    "hash": "9ac7a9dac41f0278",
+    "published": "2026-09-14",
+    "lastmod": "2026-09-14"
+  },
+  "/docs/reference/structs/technology": {
+    "hash": "969713cddef2d75d",
+    "published": "2026-09-14",
+    "lastmod": "2026-09-14"
+  },
+  "/docs/reference/tables/pages": {
+    "hash": "37c0770f62675732",
+    "published": "2026-09-14",
+    "lastmod": "2026-09-14"
+  },
+  "/docs/reference/tables/requests": {
+    "hash": "a1f2c938e75cfb04",
+    "published": "2026-09-14",
+    "lastmod": "2026-09-14"
+  },
+  "/faq": {
+    "hash": "1c6e1903f3a0a024",
+    "published": "2018-05-08",
+    "lastmod": "2026-09-14"
+  },
+  "/reports": {
+    "hash": "ab8d70182e5837f9",
+    "published": "2018-05-08",
+    "lastmod": "2026-07-02"
+  },
+  "/reports/accessibility": {
+    "hash": "b62bb675d6b52e37",
+    "published": "2018-05-08",
+    "lastmod": "2023-09-07"
+  },
+  "/reports/chrome-ux-report": {
+    "hash": "733c8d890f36a156",
+    "published": "2018-05-08",
+    "lastmod": "2024-11-06"
+  },
+  "/reports/loading-speed": {
+    "hash": "a9602143f7472ef5",
+    "published": "2018-05-08",
+    "lastmod": "2023-09-07"
+  },
+  "/reports/page-weight": {
+    "hash": "96a3a8ec3338ac7a",
+    "published": "2018-05-08",
+    "lastmod": "2023-09-07"
+  },
+  "/reports/progressive-web-apps": {
+    "hash": "8d45baf692cfe417",
+    "published": "2018-05-08",
+    "lastmod": "2025-03-28"
+  },
+  "/reports/project-fugu": {
+    "hash": "41734aba31c071ee",
+    "published": "2020-07-31",
+    "lastmod": "2024-08-22"
+  },
+  "/reports/search-engine-optimization": {
+    "hash": "37e01029ddc71b49",
+    "published": "2018-05-08",
+    "lastmod": "2026-03-11"
+  },
+  "/reports/state-of-images": {
+    "hash": "337664bf69ab4edd",
+    "published": "2018-05-08",
+    "lastmod": "2023-09-07"
+  },
+  "/reports/state-of-javascript": {
+    "hash": "b6f925d0e5aa059b",
+    "published": "2018-05-08",
+    "lastmod": "2021-04-26"
+  },
+  "/reports/state-of-the-web": {
+    "hash": "dbb8f0427c4a5509",
+    "published": "2018-05-08",
+    "lastmod": "2024-06-05"
+  },
+  "/reports/techreport/landing": {
+    "hash": "146d0826ea6cd06b",
+    "published": "2023-10-09",
+    "lastmod": "2025-10-15"
+  }
+}
