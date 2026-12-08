@@ -4,17 +4,17 @@
  * Replicates the Flask techreportlanding() route for page_id="landing"
  */
 import TechReportLayout from '../../../layouts/TechReportLayout.astro';
+import TechnologyLandscape from '../../../components/techreport/TechnologyLandscape.astro';
 import techReportConfig from '../../../../config/techreport.json' assert { type: 'json' };
 import '../../../styles/techreport/landing.css';
 
 const config = techReportConfig as any;
 
-const drilldownTechs = (config.config?.default_apps?.drilldown || []).join(',');
 const comparisonTechs = (config.config?.default_apps?.comparison || []).join(',');
 ---
 <TechReportLayout activeNav="home" pageId="landing" showFilters={false}>
   <!-- Landing page content -->
-  <div class="intro block-m">
+  <div class="intro landing-intro block-m">
     <div>
       <h1>
         <span class="subtitle">Reports</span>
@@ -29,12 +29,8 @@ const comparisonTechs = (config.config?.default_apps?.comparison || []).join(','
   <div class="report-content landing-content">
     <div class="choices block-m">
       <div class="card">
-        <h2><a href={`/reports/techreport/tech?tech=${drilldownTechs}`}>Technology drilldown</a></h2>
-        <p>Get detailed information about <strong>one</strong> technology.</p>
-      </div>
-      <div class="card">
-        <h2><a href={`/reports/techreport/tech?tech=${comparisonTechs}`}>Technology comparison</a></h2>
-        <p>Get detailed information about <strong>two to ten</strong> technologies.</p>
+        <h2><a href={`/reports/techreport/tech?tech=${comparisonTechs}`}>Technology report</a></h2>
+        <p>Get detailed information about <strong>1 to 10</strong> technologies.</p>
       </div>
       <div class="card">
         <h2><a href="/reports/techreport/category?category=CMS">Category info</a></h2>
@@ -42,6 +38,8 @@ const comparisonTechs = (config.config?.default_apps?.comparison || []).join(','
       </div>
     </div>
   </div>
+
+  <TechnologyLandscape />
 
   <div class="caveats block-m" id="caveats">
     <div>
