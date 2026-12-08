@@ -133,6 +133,14 @@ async function boot() {
     statsEl.textContent = `${meta.totalNodes.toLocaleString()} technologies (≥1,000 origins) · X: ${metricInfo.axisLabel} · Y & size: mobile adoption · Crawl ${meta.date}`;
   }
 
+  function clearSearch() {
+    if (searchInput) searchInput.value = '';
+    if (searchResults) {
+      searchResults.classList.add('hidden');
+      searchResults.innerHTML = '';
+    }
+  }
+
   const tooltip = new LandscapeTooltip(tooltipEl, {
     onSelectTechName: (name) => {
       const target = nodeById.get(name);
@@ -140,6 +148,7 @@ async function boot() {
     },
     onClose: () => {
       state.selectedNode = null;
+      clearSearch();
       updateNeighbors();
       syncUrl();
       requestRender();
@@ -343,6 +352,9 @@ async function boot() {
     document.addEventListener('click', (e) => {
       if (!e.target.closest('.landscape-search-wrap')) {
         searchResults.classList.add('hidden');
+        if (!state.selectedNode || state.selectedNode.name !== searchInput.value) {
+          clearSearch();
+        }
       }
     });
   }
@@ -446,11 +458,15 @@ async function boot() {
       const hit = spatial.hitTest(w.x, w.y, matchesFilters);
       if (hit) {
         state.selectedNode = hit;
+        if (searchInput && searchInput.value !== hit.name) {
+          clearSearch();
+        }
         updateNeighbors();
         syncUrl();
         showTooltipFor(hit, true);
       } else if (state.selectedNode) {
         state.selectedNode = null;
+        clearSearch();
         updateNeighbors();
         syncUrl();
         tooltip.hide();
@@ -495,6 +511,7 @@ async function boot() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && state.selectedNode) {
       state.selectedNode = null;
+      clearSearch();
       updateNeighbors();
       syncUrl();
       tooltip.hide();

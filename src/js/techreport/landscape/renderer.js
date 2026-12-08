@@ -139,7 +139,7 @@ export class LandscapeRenderer {
         ctx.stroke();
 
         ctx.fillStyle = palette.contourText;
-        ctx.fillText(tick.label, tick.x, 42);
+        ctx.fillText(tick.label, tick.x, 48);
       }
 
       const metricInfo = METRICS[metric] || METRICS.cwv;
@@ -157,11 +157,12 @@ export class LandscapeRenderer {
       ctx.lineWidth = 1 / scale;
       ctx.setLineDash([6 / scale, 6 / scale]);
       ctx.font = `600 ${Math.max(9.5 / scale, 18)}px "Open Sans", sans-serif`;
-      ctx.textAlign = 'left';
+      ctx.textAlign = 'right';
 
+      const gutterRight = plot.left - 24;
       ctx.textBaseline = 'top';
       ctx.fillStyle = palette.bandLabel;
-      ctx.fillText('ORIGINS', 44, 42);
+      ctx.fillText('ORIGINS', gutterRight, 10);
 
       ctx.textBaseline = 'middle';
       for (const c of meta.contours) {
@@ -172,7 +173,7 @@ export class LandscapeRenderer {
         ctx.stroke();
 
         ctx.fillStyle = palette.contourText;
-        ctx.fillText(`${c.label}+`, 44, c.y);
+        ctx.fillText(`${c.label}+`, gutterRight, c.y);
       }
       ctx.setLineDash([]);
     }
