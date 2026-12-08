@@ -29,18 +29,16 @@ import '../../styles/techreport/landscape.css';
             <div id="landscape-search-results" class="landscape-search-results hidden" role="listbox"></div>
           </div>
 
-          <select id="landscape-group-filter" class="landscape-group-select" aria-label="Filter by category group">
-            <option value="">All groups</option>
-          </select>
-
-          <div class="landscape-mode-switch" role="group" aria-label="Color technologies by">
-            <button type="button" id="color-mode-cwv" class="mode-btn is-active" aria-pressed="true">CWV</button>
-            <button type="button" id="color-mode-group" class="mode-btn" aria-pressed="false">Group</button>
+          <div class="landscape-mode-switch" role="group" aria-label="X-axis metric">
+            <button type="button" class="mode-btn is-active" data-metric="cwv" aria-pressed="true">CWV</button>
+            <button type="button" class="mode-btn" data-metric="lcp" aria-pressed="false">LCP</button>
+            <button type="button" class="mode-btn" data-metric="inp" aria-pressed="false">INP</button>
+            <button type="button" class="mode-btn" data-metric="cls" aria-pressed="false">CLS</button>
           </div>
         </div>
       </div>
 
-      <div id="landscape-legend" class="landscape-legend" aria-label="Filter landscape"></div>
+      <div id="landscape-legend" class="landscape-legend" aria-label="Category groups"></div>
     </div>
 
     <div id="landscape-stage" class="landscape-stage" aria-label="Interactive technology landscape canvas">

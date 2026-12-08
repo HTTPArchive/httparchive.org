@@ -4,7 +4,7 @@ import { Viewport } from './viewport.js';
 import { IconLoader } from './iconLoader.js';
 import { LandscapeRenderer } from './renderer.js';
 import { LandscapeTooltip } from './tooltip.js';
-import { buildLandscapeData, CWV_TIER_MAP } from './layout.js';
+import { buildLandscapeData, computeMetricPositions, METRICS } from './layout.js';
 
 async function boot() {
   const canvas = document.getElementById('landscape-canvas');
@@ -15,10 +15,8 @@ async function boot() {
   const searchInput = document.getElementById('landscape-search');
   const searchResults = document.getElementById('landscape-search-results');
   const statsEl = document.getElementById('landscape-meta-stats');
-  const groupSelect = document.getElementById('landscape-group-filter');
-  const colorCwvBtn = document.getElementById('color-mode-cwv');
-  const colorGroupBtn = document.getElementById('color-mode-group');
   const scrollHintEl = document.getElementById('landscape-scroll-hint');
+  const metricButtons = [...document.querySelectorAll('[data-metric]')];
 
   if (!canvas || !stage) return;
 
@@ -43,7 +41,8 @@ async function boot() {
     throw err;
   }
 
-  const { meta, nodes, edges } = data;
+  const { meta, nodes, edges, initialPositions } = data;
+  const layoutCache = new Map([['cwv', initialPositions]]);
 
   const nodeById = new Map(nodes.map((n) => [n.id, n]));
   const groupColorMap = new Map(meta.groups.map((g) => [g.id, g.color]));
@@ -75,7 +74,7 @@ async function boot() {
   };
 
   const iconLoader = new IconLoader(() => requestRender());
-  iconLoader.preloadTop(nodes, 120);
+  iconLoader.preloadTop(nodes, 220);
   iconLoader.requestVisible(nodes, viewport, renderer.viewW, renderer.viewH);
 
   const state = {
@@ -87,8 +86,7 @@ async function boot() {
     viewport,
     iconLoader,
     activeGroup: null,
-    activeCwvTier: null,
-    colorMode: 'cwv',
+    metric: 'cwv',
     hoveredNode: null,
     selectedNode: null,
     neighborSet: new Set(),
@@ -102,9 +100,6 @@ async function boot() {
       state.activeGroup &&
       !(node.groups ? node.groups.includes(state.activeGroup) : node.group === state.activeGroup)
     ) {
-      return false;
-    }
-    if (state.activeCwvTier && node.cwvTier !== state.activeCwvTier) {
       return false;
     }
     return true;
@@ -127,11 +122,15 @@ async function boot() {
     else url.searchParams.delete('tech');
     if (state.activeGroup) url.searchParams.set('group', state.activeGroup);
     else url.searchParams.delete('group');
-    if (state.colorMode === 'group') url.searchParams.set('color', 'group');
-    else url.searchParams.delete('color');
-    if (state.activeCwvTier) url.searchParams.set('cwv', state.activeCwvTier);
-    else url.searchParams.delete('cwv');
+    if (state.metric !== 'cwv') url.searchParams.set('metric', state.metric);
+    else url.searchParams.delete('metric');
     history.replaceState(null, '', url.pathname + url.search);
+  }
+
+  function updateStatsText() {
+    if (!statsEl) return;
+    const metricInfo = METRICS[state.metric] || METRICS.cwv;
+    statsEl.textContent = `${meta.totalNodes.toLocaleString()} technologies (≥1,000 origins) · X: ${metricInfo.axisLabel} · Y & size: mobile adoption · Crawl ${meta.date}`;
   }
 
   const tooltip = new LandscapeTooltip(tooltipEl, {
@@ -159,7 +158,7 @@ async function boot() {
       screen.y,
       rect,
       pinned,
-      state.colorMode
+      state.metric
     );
   }
 
@@ -185,97 +184,110 @@ async function boot() {
     );
   }
 
-  // Populate header stats, group select, & dynamic legend
-  if (statsEl) {
-    statsEl.textContent = `${meta.totalNodes.toLocaleString()} technologies (≥1,000 origins) · sized by mobile adoption, colored by Good CWV % · Crawl ${meta.date}`;
-  }
-
-  if (groupSelect) {
-    for (const g of meta.groups) {
-      const opt = document.createElement('option');
-      opt.value = g.id;
-      opt.textContent = `${g.name} (${g.matchCount ?? g.count})`;
-      groupSelect.appendChild(opt);
-    }
-    groupSelect.addEventListener('change', () => {
-      state.activeGroup = groupSelect.value || null;
-      if (state.colorMode === 'group') renderLegend();
-      syncUrl();
-      requestRender();
-    });
-  }
-
+  // Single-line borderless chart legend for category groups
   function renderLegend() {
     if (!legendEl) return;
-    if (state.colorMode === 'cwv') {
-      const tiers = (meta.cwvTiers || []).filter((t) => t.count > 0);
-      legendEl.innerHTML = tiers
-        .map(
-          (t) => `
-        <button type="button" class="legend-pill${state.activeCwvTier === t.id ? ' is-active' : ''}" data-cwv-tier="${t.id}">
-          <span class="legend-dot" style="background-color: ${t.color};"></span>
-          <span>${t.label}</span>
-          <small>${t.count}</small>
-        </button>`
-        )
-        .join('');
-    } else {
-      legendEl.innerHTML = meta.groups
-        .map(
-          (g) => `
-        <button type="button" class="legend-pill${state.activeGroup === g.id ? ' is-active' : ''}" data-group="${g.id}">
-          <span class="legend-dot" style="background-color: ${g.color};"></span>
-          <span>${g.name}</span>
-          <small>${g.matchCount ?? g.count}</small>
-        </button>`
-        )
-        .join('');
-    }
+    legendEl.innerHTML = meta.groups
+      .map((g) => {
+        const isActive = state.activeGroup === g.id;
+        const isDimmed = Boolean(state.activeGroup && !isActive);
+        const cls = `legend-item${isActive ? ' is-active' : ''}${isDimmed ? ' is-dimmed' : ''}`;
+        return `
+          <button type="button" class="${cls}" data-group="${g.id}" title="${g.name} (${g.matchCount ?? g.count} technologies)" aria-pressed="${isActive}">
+            <span class="legend-dot" style="background-color: ${g.color};"></span>
+            <span>${g.shortName || g.name}</span>
+            ${isActive ? '<span class="legend-clear" aria-hidden="true">×</span>' : ''}
+          </button>`;
+      })
+      .join('');
   }
 
   if (legendEl) {
     renderLegend();
     legendEl.addEventListener('click', (e) => {
-      const cwvBtn = e.target.closest('[data-cwv-tier]');
-      if (cwvBtn) {
-        const tier = cwvBtn.getAttribute('data-cwv-tier');
-        state.activeCwvTier = state.activeCwvTier === tier ? null : tier;
-        renderLegend();
-        syncUrl();
-        requestRender();
-        return;
-      }
       const groupBtn = e.target.closest('[data-group]');
-      if (groupBtn) {
-        const group = groupBtn.getAttribute('data-group');
-        state.activeGroup = state.activeGroup === group ? null : group;
-        if (groupSelect) groupSelect.value = state.activeGroup || '';
-        renderLegend();
-        syncUrl();
-        requestRender();
-      }
+      if (!groupBtn) return;
+      const group = groupBtn.getAttribute('data-group');
+      state.activeGroup = state.activeGroup === group ? null : group;
+      renderLegend();
+      syncUrl();
+      requestRender();
     });
   }
 
-  function setColorMode(mode) {
-    state.colorMode = mode;
-    if (mode === 'group') {
-      state.activeCwvTier = null;
+  // X-axis metric switch (CWV | LCP | INP | CLS) with smooth animated transition
+  let metricAnimFrame = null;
+  function setMetric(nextMetric, animate = true) {
+    if (!METRICS[nextMetric] || nextMetric === state.metric) return;
+    state.metric = nextMetric;
+    for (const btn of metricButtons) {
+      const active = btn.getAttribute('data-metric') === nextMetric;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
     }
-    colorCwvBtn?.classList.toggle('is-active', mode === 'cwv');
-    colorCwvBtn?.setAttribute('aria-pressed', String(mode === 'cwv'));
-    colorGroupBtn?.classList.toggle('is-active', mode === 'group');
-    colorGroupBtn?.setAttribute('aria-pressed', String(mode === 'group'));
-    renderLegend();
+    updateStatsText();
     syncUrl();
-    if (state.selectedNode) {
-      showTooltipFor(state.selectedNode, true);
+
+    let targetPositions = layoutCache.get(nextMetric);
+    if (!targetPositions) {
+      targetPositions = computeMetricPositions(nodes, nextMetric);
+      layoutCache.set(nextMetric, targetPositions);
     }
-    requestRender();
+
+    if (metricAnimFrame !== null) {
+      cancelAnimationFrame(metricAnimFrame);
+      metricAnimFrame = null;
+    }
+
+    const finishTransition = () => {
+      spatial.build(nodes);
+      iconLoader.requestVisible(nodes, viewport, renderer.viewW, renderer.viewH);
+      if (state.selectedNode) {
+        showTooltipFor(state.selectedNode, true);
+      }
+      requestRender();
+    };
+
+    if (!animate) {
+      for (let i = 0; i < nodes.length; i++) {
+        nodes[i].x = targetPositions[i].x;
+        nodes[i].y = targetPositions[i].y;
+      }
+      finishTransition();
+      return;
+    }
+
+    const startPositions = nodes.map((n) => ({ x: n.x, y: n.y }));
+    const duration = 320;
+    const startTime = performance.now();
+
+    const step = (now) => {
+      const t = Math.min(1, (now - startTime) / duration);
+      const ease = 1 - Math.pow(1 - t, 3);
+      for (let i = 0; i < nodes.length; i++) {
+        nodes[i].x = startPositions[i].x + (targetPositions[i].x - startPositions[i].x) * ease;
+        nodes[i].y = startPositions[i].y + (targetPositions[i].y - startPositions[i].y) * ease;
+      }
+      requestRender();
+      if (t < 1) {
+        metricAnimFrame = requestAnimationFrame(step);
+      } else {
+        metricAnimFrame = null;
+        finishTransition();
+      }
+    };
+
+    metricAnimFrame = requestAnimationFrame(step);
   }
 
-  colorCwvBtn?.addEventListener('click', () => setColorMode('cwv'));
-  colorGroupBtn?.addEventListener('click', () => setColorMode('group'));
+  for (const btn of metricButtons) {
+    btn.addEventListener('click', () => {
+      const nextMetric = btn.getAttribute('data-metric');
+      if (nextMetric) setMetric(nextMetric, true);
+    });
+  }
+
+  updateStatsText();
 
   // Search combobox
   if (searchInput && searchResults) {
@@ -295,13 +307,12 @@ async function boot() {
       } else {
         searchResults.innerHTML = matches
           .map((n) => {
-            const dotColor =
-              state.colorMode === 'cwv'
-                ? CWV_TIER_MAP.get(n.cwvTier)?.color || '#64748b'
-                : groupColorMap.get(n.group);
+            const dotColor = groupColorMap.get(n.group) || '#64748b';
+            const metricVal = n[state.metric];
+            const metricLabel = (METRICS[state.metric] || METRICS.cwv).label;
             const sub =
-              n.cwv !== null && n.cwv !== undefined
-                ? `${n.cwv}% CWV · ${n.origins.toLocaleString()}`
+              metricVal !== null && metricVal !== undefined
+                ? `${metricVal}% ${metricLabel} · ${n.origins.toLocaleString()}`
                 : n.origins.toLocaleString();
             return `
           <button type="button" class="search-item" data-tech="${n.id}">
@@ -337,7 +348,6 @@ async function boot() {
   }
 
   // Zoom controls
-
   document.getElementById('zoom-in')?.addEventListener('click', () => {
     viewport.zoomAt(renderer.viewW / 2, renderer.viewH / 2, 1.35);
     iconLoader.requestVisible(nodes, viewport, renderer.viewW, renderer.viewH);
@@ -411,7 +421,7 @@ async function boot() {
           sy,
           rect,
           false,
-          state.colorMode
+          state.metric
         );
       } else {
         tooltip.hide();
@@ -505,22 +515,16 @@ async function boot() {
     attributeFilter: ['data-theme'],
   });
 
-  // Apply initial URL params (?group=, ?color=, ?cwv=, & ?tech=)
+  // Apply initial URL params (?metric=, ?group=, & ?tech=)
   const params = new URLSearchParams(window.location.search);
-  const initColor = params.get('color');
-  if (initColor === 'group') {
-    setColorMode('group');
-  }
-  const initCwv = params.get('cwv');
-  if (initCwv && CWV_TIER_MAP.has(initCwv) && state.colorMode === 'cwv') {
-    state.activeCwvTier = initCwv;
-    renderLegend();
+  const initMetric = params.get('metric');
+  if (initMetric && METRICS[initMetric] && initMetric !== 'cwv') {
+    setMetric(initMetric, false);
   }
   const initGroup = params.get('group');
   if (initGroup && groupColorMap.has(initGroup)) {
     state.activeGroup = initGroup;
-    if (groupSelect) groupSelect.value = initGroup;
-    if (state.colorMode === 'group') renderLegend();
+    renderLegend();
   }
   const initTech = params.get('tech');
   if (initTech && nodeById.has(initTech)) {

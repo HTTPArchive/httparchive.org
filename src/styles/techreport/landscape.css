@@ -130,21 +130,6 @@
   color: var(--color-text-lighter);
 }
 
-.landscape-group-select {
-  padding: 0.45rem 0.65rem;
-  border: 1px solid var(--color-input-border, #959494);
-  border-radius: 5px;
-  font-size: 0.8125rem;
-  background: var(--color-card-background);
-  color: var(--color-text-darker);
-  cursor: pointer;
-}
-
-.landscape-group-select:focus {
-  outline: 1.5px solid var(--focus-default, #3a5c63);
-  outline-offset: 1px;
-}
-
 .landscape-mode-switch {
   display: inline-flex;
   border: 1px solid var(--color-card-border);
@@ -215,36 +200,44 @@
 .landscape-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  align-items: center;
+  gap: 0.25rem 0.85rem;
 }
 
-.legend-pill {
+.legend-item {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.25rem 0.6rem;
-  border-radius: 999px;
-  border: 1px solid var(--color-card-border);
-  background: var(--color-pillbutton-background, #f6f6f7);
-  color: var(--color-text-darker);
+  padding: 0.15rem 0.35rem;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: var(--color-text);
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.15s, border-color 0.15s;
+  transition: background-color 0.15s, color 0.15s, opacity 0.15s;
 }
 
-.legend-pill:hover {
-  border-color: var(--color-link, #3a7098);
-}
-
-.legend-pill.is-active {
+.legend-item:hover {
   background: var(--color-card-background-hover, #e1f1ff);
-  border-color: var(--color-link, #3a7098);
+  color: var(--color-text-darker);
 }
 
-.legend-pill small {
-  color: var(--color-text-lighter);
-  font-weight: 400;
+.legend-item.is-active {
+  background: var(--color-card-background-hover, #e1f1ff);
+  color: var(--color-text-darker);
+  font-weight: 700;
+}
+
+.legend-item.is-dimmed {
+  opacity: 0.48;
+}
+
+.legend-clear {
+  font-size: 0.85rem;
+  line-height: 1;
+  opacity: 0.75;
 }
 
 .legend-dot {
@@ -662,7 +655,6 @@ button.tl-chip:hover {
   font-style: italic;
 }
 
-[data-theme="dark"] .legend-pill,
 [data-theme="dark"] .tl-chip {
   background: #1f2428;
   color: #e2e8f0;

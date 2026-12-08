@@ -1,28 +1,21 @@
 /**
  * HiDPI 2D Canvas renderer for the HTTP Archive Technology Landscape.
- * Renders adoption contour lines, category group columns, hover-only Bézier dependency arcs,
- * and uniform circular medallions with semantic zoom (LOD).
+ * Renders Metric % × Adoption 2D scatter plot, subtle CWV gradient wash,
+ * hover-only Bézier dependency arcs, and group-colored logo medallions.
  */
-import { CWV_TIER_MAP } from './layout.js';
-const SHORT_GROUP_LABELS = {
-  'Web development': 'Web dev',
-  Communication: 'Comms',
-  Security: 'Sec.',
-  Utilities: 'Util.',
-  Privacy: 'Priv.',
-  Analytics: 'Analyt.',
-  Marketing: 'Mktg',
-};
+import { METRICS } from './layout.js';
 
 function getThemePalette() {
   const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
   return isDark
     ? {
         bg: '#141517',
+        zoneLow: 'rgba(201, 70, 53, 0.09)',
+        zoneHigh: 'rgba(56, 137, 79, 0.09)',
         contourLine: 'rgba(191, 225, 231, 0.09)',
-        contourText: 'rgba(191, 225, 231, 0.55)',
-        bandDivider: 'rgba(255, 255, 255, 0.04)',
-        bandLabel: 'rgba(226, 232, 240, 0.45)',
+        contourText: 'rgba(191, 225, 231, 0.58)',
+        bandDivider: 'rgba(255, 255, 255, 0.06)',
+        bandLabel: 'rgba(226, 232, 240, 0.52)',
         linkImplies: 'rgba(148, 163, 184, 0.22)',
         linkRequires: 'rgba(148, 163, 184, 0.22)',
         linkHighlightImplies: '#38bdf8',
@@ -34,10 +27,12 @@ function getThemePalette() {
       }
     : {
         bg: '#f7f9fa',
+        zoneLow: 'rgba(201, 70, 53, 0.06)',
+        zoneHigh: 'rgba(56, 137, 79, 0.06)',
         contourLine: 'rgba(28, 71, 80, 0.08)',
-        contourText: 'rgba(28, 71, 80, 0.52)',
-        bandDivider: 'rgba(28, 71, 80, 0.05)',
-        bandLabel: 'rgba(30, 30, 30, 0.42)',
+        contourText: 'rgba(28, 71, 80, 0.56)',
+        bandDivider: 'rgba(28, 71, 80, 0.07)',
+        bandLabel: 'rgba(30, 30, 30, 0.52)',
         linkImplies: 'rgba(58, 92, 99, 0.16)',
         linkRequires: 'rgba(100, 116, 139, 0.16)',
         linkHighlightImplies: '#0284c7',
@@ -86,8 +81,7 @@ export class LandscapeRenderer {
       viewport,
       iconLoader,
       activeGroup,
-      activeCwvTier,
-      colorMode,
+      metric = 'cwv',
       hoveredNode,
       selectedNode,
       neighborSet,
@@ -116,36 +110,46 @@ export class LandscapeRenderer {
 
     const bounds = viewport.getVisibleWorldBounds(this.viewW, this.viewH, 160);
 
-    // 1. Category group subtle vertical dividers & labels
-    if (meta.groups) {
+    const plot = meta.plotBounds || {
+      left: 200,
+      right: meta.worldWidth - 120,
+      top: 90,
+      bottom: meta.worldHeight - 84,
+    };
+
+    // 1. Subtle left-to-right CWV performance gradient wash + vertical % gridlines
+    const grad = ctx.createLinearGradient(plot.left, 0, plot.right, 0);
+    grad.addColorStop(0, palette.zoneLow);
+    grad.addColorStop(0.5, 'rgba(0, 0, 0, 0)');
+    grad.addColorStop(1, palette.zoneHigh);
+    ctx.fillStyle = grad;
+    ctx.fillRect(plot.left, plot.top, plot.right - plot.left, plot.bottom - plot.top);
+
+    if (meta.metricTicks) {
       ctx.lineWidth = 1 / scale;
       ctx.strokeStyle = palette.bandDivider;
-      ctx.font = `600 ${Math.max(9.5 / scale, 18)}px "Open Sans", sans-serif`;
+      ctx.font = `600 ${Math.max(10 / scale, 20)}px "Open Sans", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
 
-      for (let i = 0; i < meta.groups.length; i++) {
-        const g = meta.groups[i];
-        if (i > 0) {
-          ctx.beginPath();
-          ctx.moveTo(g.xStart - 12, 40);
-          ctx.lineTo(g.xStart - 12, meta.worldHeight - 40);
-          ctx.stroke();
-        }
-        const bandWidthWorld = g.xEnd - g.xStart;
-        const maxW = bandWidthWorld - 6 / scale;
-        let labelText = g.name.toUpperCase();
-        if (ctx.measureText(labelText).width > maxW && SHORT_GROUP_LABELS[g.name]) {
-          labelText = SHORT_GROUP_LABELS[g.name].toUpperCase();
-        }
-        while (labelText.length > 3 && ctx.measureText(labelText).width > maxW) {
-          labelText = `${labelText.slice(0, -2)}.`;
-        }
-        if (ctx.measureText(labelText).width <= maxW) {
-          ctx.fillStyle = activeGroup && activeGroup !== g.id ? palette.bandDivider : palette.bandLabel;
-          ctx.fillText(labelText, g.xCenter, 46);
-        }
+      for (const tick of meta.metricTicks) {
+        ctx.beginPath();
+        ctx.moveTo(tick.x, plot.top);
+        ctx.lineTo(tick.x, plot.bottom);
+        ctx.stroke();
+
+        ctx.fillStyle = palette.contourText;
+        ctx.fillText(tick.label, tick.x, 42);
       }
+
+      const metricInfo = METRICS[metric] || METRICS.cwv;
+      ctx.fillStyle = palette.bandLabel;
+      ctx.font = `600 ${Math.max(10.5 / scale, 22)}px "Open Sans", sans-serif`;
+      ctx.fillText(
+        `${metricInfo.axisLabel.toUpperCase()}  →`,
+        (plot.left + plot.right) / 2,
+        10
+      );
     }
 
     // 2. Horizontal adoption contour lines (largest at top) with dedicated left gutter
@@ -157,18 +161,18 @@ export class LandscapeRenderer {
 
       ctx.textBaseline = 'top';
       ctx.fillStyle = palette.bandLabel;
-      ctx.fillText('ORIGINS', 48, 46);
+      ctx.fillText('ORIGINS', 44, 42);
 
       ctx.textBaseline = 'middle';
       for (const c of meta.contours) {
         ctx.strokeStyle = palette.contourLine;
         ctx.beginPath();
-        ctx.moveTo(200, c.y);
-        ctx.lineTo(meta.worldWidth - 60, c.y);
+        ctx.moveTo(plot.left, c.y);
+        ctx.lineTo(plot.right, c.y);
         ctx.stroke();
 
         ctx.fillStyle = palette.contourText;
-        ctx.fillText(`${c.label}+`, 48, c.y);
+        ctx.fillText(`${c.label}+`, 44, c.y);
       }
       ctx.setLineDash([]);
     }
@@ -293,8 +297,7 @@ export class LandscapeRenderer {
       const isFocus = focusNode && n.id === focusNode.id;
       const isNeighbor = hasFocus && neighborSet.has(n.id);
       const matchesActiveGroup = !activeGroup || (n.groups ? n.groups.includes(activeGroup) : n.group === activeGroup);
-      const matchesCwvTier = !activeCwvTier || n.cwvTier === activeCwvTier;
-      const isDimmedByFilter = (activeGroup && !matchesActiveGroup) || (activeCwvTier && !matchesCwvTier);
+      const isDimmedByFilter = activeGroup && !matchesActiveGroup;
       const isSecondaryGroupMatch = activeGroup && matchesActiveGroup && n.group !== activeGroup;
       const isDimmedByFocus = hasFocus && !isFocus && !isNeighbor;
 
@@ -302,10 +305,7 @@ export class LandscapeRenderer {
       ctx.globalAlpha = alpha;
 
       const screenR = n.r * scale;
-      const color =
-        colorMode === 'cwv'
-          ? CWV_TIER_MAP.get(n.cwvTier)?.color || '#64748b'
-          : groupColorMap.get(n.group) || '#64748b';
+      const color = groupColorMap.get(n.group) || '#64748b';
 
       // Secondary-group accent halo when highlighting across columns
       if (isSecondaryGroupMatch && !isFocus) {
@@ -325,15 +325,15 @@ export class LandscapeRenderer {
         ctx.stroke();
       }
 
-      if (screenR < 10) {
+      if (screenR < 9) {
         // Ultra-fast LOD dot when zoomed far out
         ctx.beginPath();
         ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
         ctx.fillStyle = color;
         ctx.fill();
       } else {
-        // Uniform circular medallion: bold colored outer ring + crisp white inner disk
-        const ringW = Math.max(2.6 / scale, n.r * 0.2);
+        // Uniform circular medallion: bold group-colored outer ring + crisp white inner disk
+        const ringW = Math.max(2.2 / scale, n.r * 0.17);
         const innerR = Math.max(1, n.r - ringW * 0.5);
 
         ctx.beginPath();
@@ -348,7 +348,7 @@ export class LandscapeRenderer {
         // Draw normalized logo inside inscribed safe square, or always fall back to monogram
         const img = iconLoader.getImage(n.icon);
         if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
-          const safeBox = innerR * 1.28;
+          const safeBox = innerR * 1.32;
           const aspect = img.naturalWidth / img.naturalHeight;
           let drawW = safeBox;
           let drawH = safeBox;

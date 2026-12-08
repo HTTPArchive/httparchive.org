@@ -1,5 +1,4 @@
 import { Constants } from '../utils/constants.js';
-import { CWV_TIER_MAP } from './layout.js';
 
 function formatOrigins(n) {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
@@ -50,9 +49,9 @@ export class LandscapeTooltip {
       if (toggleBtn) {
         this.collapsed = !this.collapsed;
         if (this._lastArgs) {
-          const { node, adjacency, groupColorMap, totalNodes, screenX, screenY, containerRect, pinned, colorMode } =
+          const { node, adjacency, groupColorMap, totalNodes, screenX, screenY, containerRect, pinned, metric } =
             this._lastArgs;
-          this.show(node, adjacency, groupColorMap, totalNodes, screenX, screenY, containerRect, pinned, colorMode);
+          this.show(node, adjacency, groupColorMap, totalNodes, screenX, screenY, containerRect, pinned, metric);
         }
         return;
       }
@@ -64,9 +63,9 @@ export class LandscapeTooltip {
     });
   }
 
-  show(node, adjacency, groupColorMap, totalNodes, screenX, screenY, containerRect, pinned = false, colorMode = 'cwv') {
+  show(node, adjacency, groupColorMap, totalNodes, screenX, screenY, containerRect, pinned = false, metric = 'cwv') {
     this.pinned = pinned;
-    this._lastArgs = { node, adjacency, groupColorMap, totalNodes, screenX, screenY, containerRect, pinned, colorMode };
+    this._lastArgs = { node, adjacency, groupColorMap, totalNodes, screenX, screenY, containerRect, pinned, metric };
     this.el.classList.toggle('is-pinned', pinned);
     this.el.classList.toggle('is-collapsed', pinned && this.collapsed);
     this.el.style.pointerEvents = pinned ? 'auto' : 'none';
@@ -75,13 +74,13 @@ export class LandscapeTooltip {
       this.currentId !== node.id ||
       this._lastPinned !== pinned ||
       this._lastCollapsed !== this.collapsed ||
-      this._lastColorMode !== colorMode
+      this._lastMetric !== metric
     ) {
       this.currentId = node.id;
       this._lastPinned = pinned;
       this._lastCollapsed = this.collapsed;
-      this._lastColorMode = colorMode;
-      this.el.innerHTML = this._buildHtml(node, adjacency, groupColorMap, totalNodes, pinned, colorMode);
+      this._lastMetric = metric;
+      this.el.innerHTML = this._buildHtml(node, adjacency, groupColorMap, totalNodes, pinned, metric);
     }
 
     this.el.classList.remove('hidden');
@@ -126,10 +125,9 @@ export class LandscapeTooltip {
     this.el.classList.remove('is-pinned', 'is-collapsed');
   }
 
-  _buildHtml(node, adjacency, groupColorMap, totalNodes, pinned, colorMode = 'cwv') {
+  _buildHtml(node, adjacency, groupColorMap, totalNodes, pinned, metric = 'cwv') {
     const groupColor = groupColorMap.get(node.group) || '#64748b';
-    const cwvColor = CWV_TIER_MAP.get(node.cwvTier)?.color || '#64748b';
-    const medallionColor = colorMode === 'cwv' ? cwvColor : groupColor;
+    const medallionColor = groupColor;
     const nodeGroups = Array.isArray(node.groups) && node.groups.length > 0 ? node.groups : [node.group];
     const groupBadgesHtml = nodeGroups
       .map(
@@ -161,9 +159,15 @@ export class LandscapeTooltip {
     const cwvClass = node.cwvTier === 'good' || node.cwvTier === 'mid' || node.cwvTier === 'poor' ? `tl-cwv-${node.cwvTier}` : 'tl-mom-neutral';
     const cwvHtml = hasCwv ? `<strong class="${cwvClass}">${node.cwv}%</strong>` : '<span class="tl-mom-neutral">—</span>';
     const subMetrics = [
-      node.lcp !== null && node.lcp !== undefined ? `LCP ${node.lcp}%` : null,
-      node.inp !== null && node.inp !== undefined ? `INP ${node.inp}%` : null,
-      node.cls !== null && node.cls !== undefined ? `CLS ${node.cls}%` : null,
+      node.lcp !== null && node.lcp !== undefined
+        ? metric === 'lcp' ? `<strong>LCP ${node.lcp}%</strong>` : `LCP ${node.lcp}%`
+        : null,
+      node.inp !== null && node.inp !== undefined
+        ? metric === 'inp' ? `<strong>INP ${node.inp}%</strong>` : `INP ${node.inp}%`
+        : null,
+      node.cls !== null && node.cls !== undefined
+        ? metric === 'cls' ? `<strong>CLS ${node.cls}%</strong>` : `CLS ${node.cls}%`
+        : null,
     ].filter(Boolean);
 
     const statsHtml = `
