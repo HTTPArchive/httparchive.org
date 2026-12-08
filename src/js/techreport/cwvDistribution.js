@@ -67,8 +67,16 @@ class CwvDistribution {
 
   updateButton() {
     const btn = document.getElementById('cwv-distribution-btn');
-    if (btn) {
-      btn.disabled = !this.selectedMetric;
+    if (!btn) return;
+
+    const control = btn.closest('.cwv-distribution-control');
+    if (this.selectedMetric) {
+      btn.removeAttribute('aria-disabled');
+      btn.removeAttribute('aria-describedby');
+      control?.classList.remove('tooltip-open', 'tooltip-dismissed');
+    } else {
+      btn.setAttribute('aria-disabled', 'true');
+      btn.setAttribute('aria-describedby', 'cwv-distribution-tooltip');
     }
   }
 
@@ -100,10 +108,39 @@ class CwvDistribution {
     });
 
     const btn = document.getElementById('cwv-distribution-btn');
+    const control = btn?.closest('.cwv-distribution-control');
     if (btn) {
       btn.addEventListener('click', () => {
+        if (!this.selectedMetric || btn.getAttribute('aria-disabled') === 'true') {
+          if (control) {
+            control.classList.remove('tooltip-dismissed');
+            control.classList.toggle('tooltip-open');
+          }
+          return;
+        }
         const isVisible = !this.root.classList.contains('hidden');
         this.toggle(!isVisible);
+      });
+    }
+
+    if (btn && control) {
+      const resetDismissed = () => control.classList.remove('tooltip-dismissed');
+      control.addEventListener('mouseleave', resetDismissed);
+      btn.addEventListener('blur', resetDismissed);
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && btn.getAttribute('aria-disabled') === 'true') {
+          control.classList.remove('tooltip-open');
+          if (control.matches(':hover') || document.activeElement === btn) {
+            control.classList.add('tooltip-dismissed');
+          }
+        }
+      });
+
+      document.addEventListener('pointerdown', (event) => {
+        if (control.classList.contains('tooltip-open') && !control.contains(event.target)) {
+          control.classList.remove('tooltip-open');
+        }
       });
     }
   }
