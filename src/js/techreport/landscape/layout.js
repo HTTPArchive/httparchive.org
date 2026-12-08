@@ -10,17 +10,17 @@ const R_MAX = 54;
 const CIRCLE_GAP = 3.5;
 
 const GROUP_ORDER = [
-  'Servers',
-  'Security',
   'Web development',
-  'Content',
-  'Sales',
+  'Add-ons',
   'Marketing',
+  'Servers',
+  'Content',
   'Analytics',
-  'Media',
+  'Sales',
   'Communication',
-  'Utilities',
+  'Security',
   'Privacy',
+  'Media',
   'Other',
 ];
 
@@ -30,17 +30,17 @@ export const GROUP_SHORT_LABELS = {
 };
 
 const GROUP_COLORS = {
-  Servers: '#3b82f6',
-  Security: '#ef4444',
-  'Web development': '#14b8a6',
-  Content: '#6366f1',
-  Sales: '#f59e0b',
-  Marketing: '#ec4899',
-  Analytics: '#8b5cf6',
-  Media: '#06b6d4',
-  Communication: '#10b981',
-  Utilities: '#f97316',
-  Privacy: '#84cc16',
+  'Web development': '#0d9488',
+  'Add-ons': '#ea580c',
+  Marketing: '#db2777',
+  Servers: '#2563eb',
+  Content: '#7c3aed',
+  Analytics: '#ca8a04',
+  Sales: '#16a34a',
+  Communication: '#0891b2',
+  Security: '#dc2626',
+  Privacy: '#65a30d',
+  Media: '#92400e',
   Other: '#64748b',
 };
 
