@@ -1,0 +1,191 @@
+---
+title: AWS S3 archive
+description: Accessing the HTTP Archive crawl dataset in Parquet format on Amazon S3
+---
+
+The HTTP Archive crawl dataset is hosted on Amazon S3 as part of the AWS Open Data Sponsorship Program in `s3://httparchive-crawl/` (`us-east-1`, public read-only, unsigned access).
+
+- **Companion Tutorial Notebook:** [Get To Know A Dataset: HTTP Archive](https://github.com/HTTPArchive/httparchive.org/blob/main/workbooks/get-to-know-a-dataset.ipynb)
+- **Curated Reports & Analysis:** [HTTP Archive Reports](https://httparchive.org/reports) | [Web Almanac](https://almanac.httparchive.org/) | [Community Forum](https://discuss.httparchive.org/)
+
+## Dataset overview and coverage
+
+[HTTP Archive](https://httparchive.org/) tracks how the web is built at scale through automated crawls of millions of URLs using WebPageTest and headless Chrome. The S3 archive mirrors the complete `crawl` dataset (`pages` and `requests` tables) from **June 2011 through the present**, updated **monthly**.
+
+- **2011–2018:** Bi-monthly crawls (`YYYY-MM-01` and `YYYY-MM-15`).
+- **2019–present:** Monthly crawls (`YYYY-MM-01`).
+- **Clients:** `desktop` and `mobile` test environments.
+- **Scale:** ~3.4 billion page records (`pages`) and ~323 billion HTTP request records (`requests`) spanning >2.8 PiB compressed in BigQuery physical storage.
+
+*(Note: `crawl.parsed_css`, which carries an 18-month rolling TTL in BigQuery, is excluded from the S3 archive.)*
+
+## S3 bucket layout and Hive partitioning
+
+The bucket uses top-level structural prefixes, format isolation under `data/parquet/`, and Hive-style `key=value` partitions:
+
+```text
+s3://httparchive-crawl/
+├── README.md
+├── metadata/
+│   ├── manifest.json                 # Available crawl dates, partition counts, row/byte stats
+│   └── schemas/
+│       ├── pages.json                # Canonical Arrow/Parquet schema for pages
+│       └── requests.json             # Canonical Arrow/Parquet schema for requests
+└── data/
+    └── parquet/
+        ├── pages/
+        │   └── date=YYYY-MM-DD/
+        │       └── client=<desktop|mobile>/
+        │           └── is_root_page=<true|false>/
+        │               └── rank=<bucket>/
+        │                   └── part-000000000000.parquet
+        └── requests/
+            └── date=YYYY-MM-DD/
+                └── client=<desktop|mobile>/
+                    └── is_root_page=<true|false>/
+                        └── type=<resource_type>/
+                            └── rank=<bucket>/
+                                └── part-000000000000.parquet
+```
+
+### Partition columns and clustering mapping
+
+BigQuery's `crawl.pages` and `crawl.requests` tables are partitioned by `date` and clustered by low-cardinality attributes followed by `page`. In S3, every low-cardinality clustering attribute is materialized as a Hive partition directory, while `page` (millions of unique URLs per crawl) is stored as the **within-file sort key** so Parquet row-group statistics enable fast URL lookups without exploding S3 object counts:
+
+| Table | Hive Partition Keys (Directory Hierarchy) | Within-File Sort Key |
+|---|---|---|
+| `pages` | `date` -> `client` -> `is_root_page` -> `rank` | `page` |
+| `requests` | `date` -> `client` -> `is_root_page` -> `type` -> `rank` | `page`, `index` |
+
+- **`date`**: `YYYY-MM-DD` (for example, `2024-01-01`).
+- **`client`**: `desktop` or `mobile`.
+- **`is_root_page`**: `true` (origin root `/`) or `false` (secondary or inner page).
+- **`type`** (`requests` only): Resource type such as `html`, `script`, `css`, `image`, `font`, `json`, `text`, `xml`, `video`, `audio`, `wasm`, or `other`.
+- **`rank`**: CrUX popularity magnitude bucket (`1000`, `5000`, `10000`, `50000`, `100000`, `500000`, `1000000`, `5000000`, `10000000`, `50000000`, `100000000`, or `unranked`).
+
+## File format, compression, and column projection
+
+All data objects are stored as **Apache Parquet** files compressed with **`ZSTD`**, targeting **128–512 MB per file** where partition volume permits.
+
+Columnar Parquet storage is critical for cost-effective and fast analysis of HTTP Archive because a handful of JSON and text payload columns dominate total dataset size:
+- In **`requests`**, `response_body` accounts for **~87%** of total bytes and `payload` accounts for **~9%**, while all scalar columns + `summary` represent **&lt;1%**.
+- In **`pages`**, `lighthouse` (**~60%**), `custom_metrics` (**~24%**), and `payload` (**~14%**) represent **~98%** of total bytes, while scalars + `technologies` + `features` + `summary` + `metadata` represent **&lt;2%**.
+
+Query engines such as **DuckDB**, **Amazon Athena**, **Apache Spark**, **Trino**, and **Polars** issue HTTP range requests against S3 to read only the columns you `SELECT`, skipping `response_body`, `payload`, or `lighthouse` unless explicitly requested.
+
+## Data dictionary
+
+### `pages` table (`data/parquet/pages/`)
+
+One row per crawled page per `(date, client)`.
+
+| Column | Parquet / Arrow Type | Description |
+|---|---|---|
+| `date` | `DATE` *(partition)* | Crawl date (`YYYY-MM-DD`). |
+| `client` | `STRING` *(partition)* | Test environment (`desktop` or `mobile`). |
+| `is_root_page` | `BOOLEAN` *(partition)* | Whether `page` is the origin root (`/`). |
+| `rank` | `INT64` *(partitioned by bucket)* | Site popularity rank from CrUX (`NULL` / `unranked` if unavailable). |
+| `page` | `STRING` | Full URL of the tested page. |
+| `root_page` | `STRING` | Root URL of the origin (`scheme://host/`). |
+| `wptid` | `STRING` | WebPageTest run ID. |
+| `payload` | `STRING` *(JSON)* | Full JSON-encoded WebPageTest results for the page. |
+| `summary` | `STRING` *(JSON)* | Summarized page-level metrics (`bytesTotal`, `bytesJS`, `bytesImg`, `TTFB`, `SpeedIndex`, `crux`, and more). |
+| `custom_metrics` | `STRUCT` *(20 JSON `STRING` fields)* | Custom metrics extracted at crawl time: `a11y`, `cms`, `cookies`, `css_variables`, `ecommerce`, `element_count`, `javascript`, `markup`, `media`, `origin_trials`, `performance`, `privacy`, `responsive_images`, `robots_txt`, `security`, `structured_data`, `third_parties`, `well_known`, `wpt_bodies`, `other`. |
+| `lighthouse` | `STRING` *(JSON)* | JSON-encoded Lighthouse audit report (primarily mobile). |
+| `features` | `LIST<STRUCT<feature: STRING, id: STRING, type: STRING>>` | Blink features detected at runtime (Chrome Status feature IDs). |
+| `technologies` | `LIST<STRUCT<technology: STRING, categories: LIST<STRING>, info: LIST<STRING>>>` | Technologies detected via Wappalyzer with category labels and version metadata. |
+| `metadata` | `STRING` *(JSON)* | Additional crawl test metadata. |
+
+### `requests` table (`data/parquet/requests/`)
+
+One row per HTTP request issued while loading a page.
+
+| Column | Parquet / Arrow Type | Description |
+|---|---|---|
+| `date` | `DATE` *(partition)* | Crawl date (`YYYY-MM-DD`). |
+| `client` | `STRING` *(partition)* | Test environment (`desktop` or `mobile`). |
+| `is_root_page` | `BOOLEAN` *(partition)* | Whether the parent `page` is an origin root. |
+| `type` | `STRING` *(partition)* | Resource type (`html`, `script`, `css`, `image`, `font`, `json`, `text`, `xml`, `video`, `audio`, `wasm`, `other`). |
+| `rank` | `INT64` *(partitioned by bucket)* | Parent site popularity rank from CrUX. |
+| `page` | `STRING` | URL of the parent page that triggered the request. |
+| `root_page` | `STRING` | Root URL of the parent origin. |
+| `url` | `STRING` | URL of the HTTP request. |
+| `is_main_document` | `BOOLEAN` | `true` for the first HTML document request after redirects. |
+| `index` | `INT64` | Sequential 0-based request index within the page load. |
+| `payload` | `STRING` *(JSON)* | Full JSON-encoded WebPageTest data for this request. |
+| `summary` | `STRING` *(JSON)* | Summarized request attributes (`status`, `mimeType`, `respBodySize`, `respHttpVersion`, `time`, `_cdn_provider`, and more). |
+| `request_headers` | `LIST<STRUCT<name: STRING, value: STRING>>` | HTTP request headers sent by the browser. |
+| `response_headers` | `LIST<STRUCT<name: STRING, value: STRING>>` | HTTP response headers returned by the server. |
+| `response_body` | `STRING` | Text-based response body (HTML, JS, CSS, JSON, SVG, and more; empty or null for binary resources). |
+
+## Quickstart examples
+
+### AWS CLI (no credentials required)
+
+```bash
+aws s3 ls --no-sign-request s3://httparchive-crawl/data/parquet/pages/
+```
+
+### DuckDB (anonymous S3 range reads)
+
+```sql
+INSTALL httpfs;
+LOAD httpfs;
+SET s3_region = 'us-east-1';
+
+SELECT
+  page,
+  rank,
+  CAST(json_extract(summary, '$.bytesTotal') AS BIGINT) AS bytes_total
+FROM read_parquet(
+  's3://httparchive-crawl/data/parquet/pages/date=2024-01-01/client=mobile/is_root_page=true/rank=1000/*.parquet',
+  hive_partitioning = true
+)
+LIMIT 10;
+```
+
+### Amazon Athena (external table with partition projection)
+
+```sql
+CREATE EXTERNAL TABLE httparchive_pages (
+  page STRING,
+  root_page STRING,
+  wptid STRING,
+  payload STRING,
+  summary STRING,
+  custom_metrics STRUCT<
+    a11y: STRING, cms: STRING, cookies: STRING, css_variables: STRING,
+    ecommerce: STRING, element_count: STRING, javascript: STRING, markup: STRING,
+    media: STRING, origin_trials: STRING, performance: STRING, privacy: STRING,
+    responsive_images: STRING, robots_txt: STRING, security: STRING,
+    structured_data: STRING, third_parties: STRING, well_known: STRING,
+    wpt_bodies: STRING, other: STRING
+  >,
+  lighthouse STRING,
+  features ARRAY<STRUCT<feature: STRING, id: STRING, type: STRING>>,
+  technologies ARRAY<STRUCT<technology: STRING, categories: ARRAY<STRING>, info: ARRAY<STRING>>>,
+  metadata STRING
+)
+PARTITIONED BY (
+  `date` STRING,
+  `client` STRING,
+  `is_root_page` STRING,
+  `rank` STRING
+)
+STORED AS PARQUET
+LOCATION 's3://httparchive-crawl/data/parquet/pages/'
+TBLPROPERTIES (
+  'projection.enabled' = 'true',
+  'projection.date.type' = 'date',
+  'projection.date.format' = 'yyyy-MM-dd',
+  'projection.date.range' = '2011-06-01,NOW',
+  'projection.date.interval' = '1',
+  'projection.date.interval.unit' = 'DAYS',
+  'projection.client.type' = 'enum',
+  'projection.client.values' = 'desktop,mobile',
+  'projection.is_root_page.type' = 'enum',
+  'projection.is_root_page.values' = 'true,false',
+  'projection.rank.type' = 'enum',
+  'projection.rank.values' = '1000,5000,10000,50000,100000,500000,1000000,5000000,10000000,50000000,100000000,unranked'
+);
+```
