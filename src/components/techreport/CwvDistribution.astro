@@ -33,5 +33,16 @@ const { cwvDistribution } = Astro.props;
     <FilterMeta />
   </div>
 
+  <div class="cwv-distribution-empty hidden" data-slot="cwv-distribution-empty">
+    <p>Select a single Core Web Vitals metric to view its origin distribution histogram:</p>
+    <div class="cwv-distribution-metric-picker" role="group" aria-label="Select a metric for the histogram">
+      <button class="btn show-table cwv-metric-pick-btn" type="button" data-metric="LCP">LCP</button>
+      <button class="btn show-table cwv-metric-pick-btn" type="button" data-metric="INP">INP</button>
+      <button class="btn show-table cwv-metric-pick-btn" type="button" data-metric="CLS">CLS</button>
+      <button class="btn show-table cwv-metric-pick-btn" type="button" data-metric="FCP">FCP</button>
+      <button class="btn show-table cwv-metric-pick-btn" type="button" data-metric="TTFB">TTFB</button>
+    </div>
+  </div>
+
   <div id={`${cwvDistribution.id}-chart`}></div>
 </div>

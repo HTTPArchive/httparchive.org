@@ -19,236 +19,155 @@ const test_cwv_toggle = async () => {
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 15000 });
     await new Promise((resolve) => setTimeout(resolve, 800));
 
-    const waitForTooltipVisibility = async (expectedVisible) => {
-      try {
-        await page.waitForFunction(
-          (shouldBeVisible) => {
-            const tooltip = document.getElementById('cwv-distribution-tooltip');
-            if (!tooltip) return false;
-            const style = getComputedStyle(tooltip);
-            if (shouldBeVisible) {
-              return style.visibility === 'visible' && parseFloat(style.opacity) > 0.9;
-            }
-            return style.visibility === 'hidden';
-          },
-          { timeout: 2000 },
-          expectedVisible
-        );
-        return true;
-      } catch {
-        return false;
-      }
-    };
-
-    const isTooltipAnchoredAboveButton = async () => page.evaluate(() => {
-      const btn = document.getElementById('cwv-distribution-btn');
-      const tooltip = document.getElementById('cwv-distribution-tooltip');
-      if (!btn || !tooltip) return null;
-      const btnRect = btn.getBoundingClientRect();
-      const tipRect = tooltip.getBoundingClientRect();
-      const btnCenterX = btnRect.left + btnRect.width / 2;
-      const tipCenterX = tipRect.left + tipRect.width / 2;
-      const horizontalDelta = Math.abs(tipCenterX - btnCenterX);
-      const verticalGap = btnRect.top - tipRect.bottom;
-      return {
-        hasSize: tipRect.width > 0 && tipRect.height > 0,
-        horizontalDelta,
-        verticalGap,
-        isAnchored:
-          tipRect.width > 0 &&
-          tipRect.height > 0 &&
-          horizontalDelta < 200 &&
-          verticalGap >= 0 &&
-          verticalGap <= 20,
-      };
-    });
-
-    // Verify button bar exists, table wrapper positioned after bar, and histogram btn aria-disabled + tooltip wired on overall
+    // 1. Verify button bar exists, table wrapper positioned after bar, and histogram btn is enabled on overall
     const initialCheck = await page.evaluate(() => {
       const bar = document.querySelector('.cwv-button-bar');
       const tw = document.getElementById('good_cwv_timeseries-table-wrapper');
       const histBtn = document.getElementById('cwv-distribution-btn');
-      const tooltip = document.getElementById('cwv-distribution-tooltip');
-      if (!bar || !tw || !histBtn || !tooltip) return null;
+      if (!bar || !tw || !histBtn) return null;
       return {
         hasBar: !!bar,
         hasTw: !!tw,
         isTwAfterBar: !(bar.compareDocumentPosition(tw) & Node.DOCUMENT_POSITION_PRECEDING),
-        isHistBtnDisabledOnOverall: histBtn.getAttribute('aria-disabled') === 'true',
+        isHistBtnEnabled: !histBtn.disabled && histBtn.getAttribute('aria-disabled') === null,
         isHistBtnVisible: !histBtn.classList.contains('hidden'),
-        hasDescribedBy: histBtn.getAttribute('aria-describedby') === 'cwv-distribution-tooltip',
-        tooltipRole: tooltip.getAttribute('role'),
-        tooltipInitiallyHidden: getComputedStyle(tooltip).visibility === 'hidden',
       };
     });
 
     if (!initialCheck || !initialCheck.isTwAfterBar) {
       console.error('❌ [FAIL] CWV button bar or table wrapper not properly positioned');
       failures++;
-    } else if (
-      !initialCheck.isHistBtnDisabledOnOverall ||
-      !initialCheck.isHistBtnVisible ||
-      !initialCheck.hasDescribedBy ||
-      initialCheck.tooltipRole !== 'tooltip' ||
-      !initialCheck.tooltipInitiallyHidden
-    ) {
-      console.error('❌ [FAIL] Histogram button should be visible, aria-disabled, and wired to hidden tooltip for overall metric', initialCheck);
+    } else if (!initialCheck.isHistBtnEnabled || !initialCheck.isHistBtnVisible) {
+      console.error('❌ [FAIL] Histogram button should be visible and enabled for overall metric', initialCheck);
       failures++;
     } else {
-      console.log('✅ [PASS] Table wrapper positioned after .cwv-button-bar and histogram button aria-disabled with tooltip for overall');
+      console.log('✅ [PASS] Table wrapper positioned after .cwv-button-bar and histogram button enabled for overall');
       passes++;
     }
 
-    // Verify focusing disabled histogram button opens tooltip anchored above button, Escape dismisses it, and blur/refocus shows it again
-    await page.focus('#cwv-distribution-btn');
-    const tooltipOpenOnFocus = await waitForTooltipVisibility(true);
-    const focusRectCheck = await isTooltipAnchoredAboveButton();
-    await page.keyboard.press('Escape');
-    const tooltipClosedOnEscape = await waitForTooltipVisibility(false);
-
-    await page.evaluate(() => document.getElementById('cwv-distribution-btn')?.blur());
-    await page.focus('#cwv-distribution-btn');
-    const tooltipReopensAfterBlur = await waitForTooltipVisibility(true);
-    await page.evaluate(() => document.getElementById('cwv-distribution-btn')?.blur());
-    await waitForTooltipVisibility(false);
-
-    if (!tooltipOpenOnFocus || !focusRectCheck?.isAnchored || !tooltipClosedOnEscape || !tooltipReopensAfterBlur) {
-      console.error('❌ [FAIL] Disabled histogram tooltip focus/Escape/refocus behavior failed', {
-        tooltipOpenOnFocus,
-        focusRectCheck,
-        tooltipClosedOnEscape,
-        tooltipReopensAfterBlur,
-      });
-      failures++;
-    } else {
-      console.log('✅ [PASS] Disabled histogram tooltip opens on focus, anchors above button, dismisses on Escape, and reopens after blur');
-      passes++;
-    }
-
-    // Verify hovering disabled histogram button opens tooltip anchored above button and moving away hides it
-    await page.hover('#cwv-distribution-btn');
-    const tooltipOpenOnHover = await waitForTooltipVisibility(true);
-    const hoverRectCheck = await isTooltipAnchoredAboveButton();
-    await page.mouse.move(0, 0);
-    const tooltipHiddenOnMouseLeave = await waitForTooltipVisibility(false);
-
-    if (!tooltipOpenOnHover || !hoverRectCheck?.isAnchored || !tooltipHiddenOnMouseLeave) {
-      console.error('❌ [FAIL] Disabled histogram tooltip hover/mouseleave behavior failed', {
-        tooltipOpenOnHover,
-        hoverRectCheck,
-        tooltipHiddenOnMouseLeave,
-      });
-      failures++;
-    } else {
-      console.log('✅ [PASS] Disabled histogram tooltip opens on hover, anchors above button, and hides on mouseleave');
-      passes++;
-    }
-
-    // Verify clicking disabled histogram button does NOT close an open table panel or open histogram, and toggles .tooltip-open
-    const disabledClickGuard = await page.evaluate(() => {
-      const bar = document.querySelector('.cwv-button-bar');
-      const tableBtn = bar.querySelector('.cwv-show-table-btn');
+    // 2. Clicking "Show histogram" on overall opens panel with actionable empty-state metric picker
+    const emptyStateCheck = await page.evaluate(() => {
       const histBtn = document.getElementById('cwv-distribution-btn');
-      const control = histBtn.closest('.cwv-distribution-control');
-      const tw = document.getElementById('good_cwv_timeseries-table-wrapper');
-      const hist = document.getElementById('section-cwv_distribution');
-
-      tableBtn.click();
-      const openedTable = !tw.classList.contains('hidden');
       histBtn.click();
+      const hist = document.getElementById('section-cwv_distribution');
+      const empty = hist.querySelector('[data-slot="cwv-distribution-empty"]');
+      const chart = document.getElementById('cwv_distribution-chart');
+      const pickMetrics = [...hist.querySelectorAll('.cwv-metric-pick-btn')].map((b) => b.dataset.metric);
       return {
-        openedTable,
-        twStillOpen: !tw.classList.contains('hidden'),
-        histStillHidden: hist.classList.contains('hidden'),
-        hasTooltipOpenClass: control?.classList.contains('tooltip-open') === true,
+        histOpen: !hist.classList.contains('hidden'),
+        btnText: histBtn.textContent.trim(),
+        emptyVisible: empty && !empty.classList.contains('hidden'),
+        chartHidden: chart && chart.classList.contains('hidden'),
+        pickMetrics,
       };
     });
-    // Clicking outside clears .tooltip-open
-    await page.mouse.click(0, 0);
-    const clearedOnOutsideClick = await page.evaluate(() => {
-      const control = document.querySelector('.cwv-distribution-control');
-      return control && !control.classList.contains('tooltip-open');
-    });
-    const tooltipHiddenAfterOutsideClick = await waitForTooltipVisibility(false);
-    // Reset table closed before continuing
+
+    const expectedMetrics = ['LCP', 'INP', 'CLS', 'FCP', 'TTFB'];
+    if (
+      !emptyStateCheck.histOpen ||
+      emptyStateCheck.btnText !== 'Hide histogram' ||
+      !emptyStateCheck.emptyVisible ||
+      !emptyStateCheck.chartHidden ||
+      JSON.stringify(emptyStateCheck.pickMetrics) !== JSON.stringify(expectedMetrics)
+    ) {
+      console.error('❌ [FAIL] Empty state metric picker check failed:', emptyStateCheck);
+      failures++;
+    } else {
+      console.log('✅ [PASS] Clicking Show histogram on overall opens actionable empty-state metric picker');
+      passes++;
+    }
+
+    // 3. Clicking LCP in the empty-state picker selects LCP, hides empty state, shows chart, and updates title
     await page.evaluate(() => {
-      const bar = document.querySelector('.cwv-button-bar');
-      bar.querySelector('.cwv-show-table-btn').click();
+      const lcpPickBtn = document.querySelector('#section-cwv_distribution .cwv-metric-pick-btn[data-metric="LCP"]');
+      lcpPickBtn?.click();
+    });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    const pickLcpCheck = await page.evaluate(() => {
+      const select = document.querySelector('select[data-controls="good_cwv_timeseries"]');
+      const hist = document.getElementById('section-cwv_distribution');
+      const empty = hist.querySelector('[data-slot="cwv-distribution-empty"]');
+      const chart = document.getElementById('cwv_distribution-chart');
+      const titleMetric = hist.querySelector('[data-slot="cwv-distribution-title-metric"]')?.textContent.trim();
+      return {
+        selectValue: select?.value,
+        histOpen: !hist.classList.contains('hidden'),
+        emptyHidden: empty?.classList.contains('hidden'),
+        chartVisible: chart && !chart.classList.contains('hidden'),
+        titleMetric,
+      };
     });
 
     if (
-      !disabledClickGuard.openedTable ||
-      !disabledClickGuard.twStillOpen ||
-      !disabledClickGuard.histStillHidden ||
-      !disabledClickGuard.hasTooltipOpenClass ||
-      !clearedOnOutsideClick ||
-      !tooltipHiddenAfterOutsideClick
+      pickLcpCheck.selectValue !== 'LCP' ||
+      !pickLcpCheck.histOpen ||
+      !pickLcpCheck.emptyHidden ||
+      !pickLcpCheck.chartVisible ||
+      pickLcpCheck.titleMetric !== 'LCP'
     ) {
-      console.error('❌ [FAIL] Clicking aria-disabled histogram button guard or outside-click dismissal failed', {
-        disabledClickGuard,
-        clearedOnOutsideClick,
-        tooltipHiddenAfterOutsideClick,
-      });
+      console.error('❌ [FAIL] Clicking LCP metric picker button failed:', pickLcpCheck);
       failures++;
     } else {
-      console.log('✅ [PASS] Clicking aria-disabled histogram button toggles tooltip without closing panels, and outside click closes tooltip');
+      console.log('✅ [PASS] Clicking LCP in metric picker switches metric, hides empty state, and keeps histogram open');
       passes++;
     }
 
-    // Switch metric to overall_sn to verify histogram button is also disabled
-    const snCheck = await page.evaluate(async () => {
+    // 4. Switching metric dropdown to overall_sn keeps histogram open with empty state; picking LCP selects LCP_sn
+    await page.evaluate(() => {
       const select = document.querySelector('select[data-controls="good_cwv_timeseries"]');
       if (select) {
         select.value = 'overall_sn';
         select.dispatchEvent(new Event('change', { bubbles: true }));
       }
-      await new Promise((r) => setTimeout(r, 300));
-      const histBtn = document.getElementById('cwv-distribution-btn');
-      return (
-        histBtn &&
-        histBtn.getAttribute('aria-disabled') === 'true' &&
-        histBtn.getAttribute('aria-describedby') === 'cwv-distribution-tooltip' &&
-        !histBtn.classList.contains('hidden')
-      );
+    });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    const snEmptyCheck = await page.evaluate(() => {
+      const hist = document.getElementById('section-cwv_distribution');
+      const empty = hist.querySelector('[data-slot="cwv-distribution-empty"]');
+      const histOpenBeforePick = !hist.classList.contains('hidden');
+      const emptyVisibleBeforePick = empty && !empty.classList.contains('hidden');
+      const titleMetricBeforePick = hist.querySelector('[data-slot="cwv-distribution-title-metric"]')?.textContent.trim();
+      const lcpPickBtn = hist.querySelector('.cwv-metric-pick-btn[data-metric="LCP"]');
+      lcpPickBtn?.click();
+      return {
+        histOpenBeforePick,
+        emptyVisibleBeforePick,
+        titleMetricBeforePick,
+        selectValueAfterPick: document.querySelector('select[data-controls="good_cwv_timeseries"]')?.value,
+        emptyHiddenAfterPick: empty?.classList.contains('hidden'),
+      };
     });
 
-    if (!snCheck) {
-      console.error('❌ [FAIL] Histogram button should be visible and aria-disabled with tooltip for overall_sn metric');
+    if (
+      !snEmptyCheck.histOpenBeforePick ||
+      !snEmptyCheck.emptyVisibleBeforePick ||
+      snEmptyCheck.titleMetricBeforePick !== 'Core Web Vitals' ||
+      snEmptyCheck.selectValueAfterPick !== 'LCP_sn' ||
+      !snEmptyCheck.emptyHiddenAfterPick
+    ) {
+      console.error('❌ [FAIL] overall_sn empty-state or _sn picker mapping failed:', snEmptyCheck);
       failures++;
     } else {
-      console.log('✅ [PASS] Histogram button aria-disabled for overall_sn');
+      console.log('✅ [PASS] Switching to overall_sn shows empty state and picker maps LCP -> LCP_sn');
       passes++;
     }
 
-    // Switch metric to LCP so histogram button becomes enabled and tooltip attributes are removed
+    // Reset: close histogram and switch metric to LCP for mutual-exclusion toggle tests
     await page.evaluate(() => {
+      const histBtn = document.getElementById('cwv-distribution-btn');
+      const hist = document.getElementById('section-cwv_distribution');
+      if (hist && !hist.classList.contains('hidden')) {
+        histBtn?.click();
+      }
       const select = document.querySelector('select[data-controls="good_cwv_timeseries"]');
       if (select) {
         select.value = 'LCP';
         select.dispatchEvent(new Event('change', { bubbles: true }));
       }
     });
-    await new Promise((resolve) => setTimeout(resolve, 500));
-
-    const lcpCheck = await page.evaluate(() => {
-      const histBtn = document.getElementById('cwv-distribution-btn');
-      const tooltip = document.getElementById('cwv-distribution-tooltip');
-      return (
-        histBtn &&
-        histBtn.getAttribute('aria-disabled') === null &&
-        histBtn.getAttribute('aria-describedby') === null &&
-        tooltip &&
-        getComputedStyle(tooltip).visibility === 'hidden'
-      );
-    });
-
-    if (!lcpCheck) {
-      console.error('❌ [FAIL] Histogram button should be enabled without tooltip attributes for LCP metric');
-      failures++;
-    } else {
-      console.log('✅ [PASS] Histogram button enabled and tooltip attributes removed for LCP');
-      passes++;
-    }
+    await new Promise((resolve) => setTimeout(resolve, 300));
 
     // Step 1: Click "Show table" -> table should show, others hidden
     const step1 = await page.evaluate(() => {

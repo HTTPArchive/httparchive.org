@@ -16,7 +16,8 @@ class CwvDistribution {
     this.chart = null;
     this.root = document.querySelector(`[data-id="${this.id}"]`);
     this.date = this.pageFilters.end || this.root?.dataset?.latestDate || '';
-    this.selectedMetric = this.resolveMetric(UrlUtils.get('good-cwv-over-time'));
+    this.rawMetric = UrlUtils.get('good-cwv-over-time') || 'overall';
+    this.selectedMetric = this.resolveMetric(this.rawMetric);
 
     const updateDateFromTimeseries = (newDate) => {
       const dateChanged = this.date && this.date !== newDate;
@@ -26,7 +27,7 @@ class CwvDistribution {
       if (dateChanged) {
         this.distributionData = null;
       }
-      if (!this.distributionData && !this.isLoading && !this.root?.classList.contains('hidden')) {
+      if (this.selectedMetric && !this.distributionData && !this.isLoading && !this.root?.classList.contains('hidden')) {
         this.fetchData();
       }
     };
@@ -50,11 +51,10 @@ class CwvDistribution {
     }
 
     this.updateTitle();
-    this.updateButton();
     this.bindEventListeners();
 
     // Auto-expand if URL hash targets this section
-    if (this.selectedMetric && window.location.hash === `#section-${this.id}`) {
+    if (window.location.hash === `#section-${this.id}`) {
       this.toggle(true);
     }
   }
@@ -65,26 +65,56 @@ class CwvDistribution {
     return null;
   }
 
-  updateButton() {
-    const btn = document.getElementById('cwv-distribution-btn');
-    if (!btn) return;
+  get emptyState() {
+    return this.root?.querySelector('[data-slot="cwv-distribution-empty"]');
+  }
 
-    const control = btn.closest('.cwv-distribution-control');
-    if (this.selectedMetric) {
-      btn.removeAttribute('aria-disabled');
-      btn.removeAttribute('aria-describedby');
-      control?.classList.remove('tooltip-open', 'tooltip-dismissed');
-    } else {
-      btn.setAttribute('aria-disabled', 'true');
-      btn.setAttribute('aria-describedby', 'cwv-distribution-tooltip');
+  showEmptyState() {
+    if (this.chart) {
+      this.chart.destroy();
+      this.chart = null;
+    }
+    this.emptyState?.classList.remove('hidden');
+    this.chartContainer?.classList.add('hidden');
+  }
+
+  hideEmptyState() {
+    this.emptyState?.classList.add('hidden');
+    this.chartContainer?.classList.remove('hidden');
+  }
+
+  loadOrRender() {
+    if (!this.date) {
+      const cwvChartDate = document.querySelector('#section-good_cwv_timeseries [data-slot=timestamp]');
+      if (cwvChartDate?.dataset?.date) {
+        this.date = cwvChartDate.dataset.date;
+        const tsSlot = this.root?.querySelector('[data-slot="cwv-distribution-timestamp"]');
+        if (tsSlot && this.date) tsSlot.textContent = UIUtils.printMonthYear(this.date);
+      }
+    }
+    const currentUrl = this.getUrl();
+    if (this.fetchedUrl && this.fetchedUrl !== currentUrl) {
+      this.distributionData = null;
+    }
+    if (!this.distributionData && !this.isLoading) {
+      if (this.date) {
+        this.fetchData();
+      } else {
+        this.showLoader();
+      }
+    } else if (this.distributionData) {
+      this.renderChart();
     }
   }
 
   updateTitle() {
     const slot = this.root?.querySelector('[data-slot="cwv-distribution-title-metric"]');
-    if (slot && this.selectedMetric) {
+    if (!slot) return;
+    if (this.selectedMetric) {
       const cfg = this.pageConfig?.cwv_distribution?.metric_config?.[this.selectedMetric];
       slot.textContent = cfg?.label || this.selectedMetric;
+    } else {
+      slot.textContent = 'Core Web Vitals';
     }
   }
 
@@ -92,85 +122,56 @@ class CwvDistribution {
     if (!this.root) return;
 
     document.addEventListener('cwv-metric-change', (event) => {
-      const resolved = this.resolveMetric(event.detail?.value);
+      this.rawMetric = event.detail?.value || 'overall';
+      const resolved = this.resolveMetric(this.rawMetric);
       if (resolved !== this.selectedMetric) {
         this.selectedMetric = resolved;
         this.updateTitle();
-        this.updateButton();
         if (!this.selectedMetric) {
+          this.showEmptyState();
+        } else {
+          this.hideEmptyState();
           if (!this.root.classList.contains('hidden')) {
-            this.toggle(false);
+            this.loadOrRender();
           }
-        } else if (this.distributionData) {
-          this.renderChart();
         }
       }
     });
 
     const btn = document.getElementById('cwv-distribution-btn');
-    const control = btn?.closest('.cwv-distribution-control');
     if (btn) {
       btn.addEventListener('click', () => {
-        if (!this.selectedMetric || btn.getAttribute('aria-disabled') === 'true') {
-          if (control) {
-            control.classList.remove('tooltip-dismissed');
-            control.classList.toggle('tooltip-open');
-          }
-          return;
-        }
         const isVisible = !this.root.classList.contains('hidden');
         this.toggle(!isVisible);
       });
     }
 
-    if (btn && control) {
-      const resetDismissed = () => control.classList.remove('tooltip-dismissed');
-      control.addEventListener('mouseleave', resetDismissed);
-      btn.addEventListener('blur', resetDismissed);
-
-      document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && btn.getAttribute('aria-disabled') === 'true') {
-          control.classList.remove('tooltip-open');
-          if (control.matches(':hover') || document.activeElement === btn) {
-            control.classList.add('tooltip-dismissed');
-          }
+    this.root.querySelectorAll('.cwv-metric-pick-btn').forEach(pickBtn => {
+      pickBtn.addEventListener('click', () => {
+        let metric = pickBtn.dataset.metric;
+        if (!metric) return;
+        if (this.rawMetric === 'overall_sn' && ['LCP', 'INP', 'CLS'].includes(metric)) {
+          metric = `${metric}_sn`;
+        }
+        const select = document.querySelector('select[data-controls="good_cwv_timeseries"]');
+        if (select) {
+          select.value = metric;
+          select.dispatchEvent(new Event('change', { bubbles: true }));
         }
       });
-
-      document.addEventListener('pointerdown', (event) => {
-        if (control.classList.contains('tooltip-open') && !control.contains(event.target)) {
-          control.classList.remove('tooltip-open');
-        }
-      });
-    }
+    });
   }
 
   toggle(show) {
     const btn = document.getElementById('cwv-distribution-btn');
     if (show) {
-      if (!this.selectedMetric) return;
       this.root.classList.remove('hidden');
       if (btn) btn.textContent = 'Hide histogram';
-      if (!this.date) {
-        const cwvChartDate = document.querySelector('#section-good_cwv_timeseries [data-slot=timestamp]');
-        if (cwvChartDate?.dataset?.date) {
-          this.date = cwvChartDate.dataset.date;
-          const tsSlot = this.root?.querySelector('[data-slot="cwv-distribution-timestamp"]');
-          if (tsSlot && this.date) tsSlot.textContent = UIUtils.printMonthYear(this.date);
-        }
-      }
-      const currentUrl = this.getUrl();
-      if (this.fetchedUrl && this.fetchedUrl !== currentUrl) {
-        this.distributionData = null;
-      }
-      if (!this.distributionData && !this.isLoading) {
-        if (this.date) {
-          this.fetchData();
-        } else {
-          this.showLoader();
-        }
-      } else if (this.chart) {
-        this.chart.reflow();
+      if (!this.selectedMetric) {
+        this.showEmptyState();
+      } else {
+        this.hideEmptyState();
+        this.loadOrRender();
       }
       // Update the URL
       const url = new URL(window.location.href);
@@ -210,7 +211,7 @@ class CwvDistribution {
       this.distributionData = null;
     }
 
-    if (isVisible) {
+    if (isVisible && this.selectedMetric) {
       if (!this.distributionData && !this.isLoading && this.date) {
         this.fetchData();
       } else if (this.distributionData) {
