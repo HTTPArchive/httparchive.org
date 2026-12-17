@@ -36,12 +36,18 @@ if (!report) {
 
 const lenses = getLenses();
 
-// Enrich metrics with full metric objects
+// Enrich metrics with full metric objects and pre-rendered HTML descriptions
 const metricsWithData = (report.metrics as string[]).map(metricId => {
   const metric = getMetric(metricId);
   if (!metric) return null;
-  return metric;
+  return {
+    ...metric,
+    descriptionHtml: metric.description ? (marked(metric.description as string) as string) : '',
+  };
 }).filter(Boolean);
+
+// Default page view is timeseries: only render timeseries-enabled metrics in static HTML
+const timeseriesMetrics = metricsWithData.filter(m => m && m.timeseries?.enabled !== false);
 
 const enrichedReport = {
   ...report,
@@ -90,9 +96,9 @@ const imageHeight = report.image ? 460 : 160;
         <div class="row">
           <div class="col-lg-4 col-md-4 col-sm-12 col-xs-12">
             <ul id="toc">
-              {metricsWithData.map(metric => (
+              {timeseriesMetrics.map(metric => (
                 metric && (
-                  <li>
+                  <li data-metric-id={metric.id}>
                     <a href={`#${metric.id}`}>{metric.name}</a>
                   </li>
                 )
@@ -170,9 +176,8 @@ const imageHeight = report.image ? 460 : 160;
   <section id="report-metrics">
     <div class="container">
       <div class="report-metrics-inner-wrapper col-lg-12 col-md-12 col-sm-12 col-xs-12">
-        {metricsWithData.map(metric => {
+        {timeseriesMetrics.map(metric => {
           if (!metric) return null;
-          const hasTimeseries = metric.timeseries?.enabled !== false;
           return (
             <section id={metric.id} class="report-metric">
               <h2 class="metric-header">
@@ -182,8 +187,8 @@ const imageHeight = report.image ? 460 : 160;
                   <i class="fas fa-compress" title="Collapse metric"></i>
                 </button>
               </h2>
-              {metric.description && (
-                <div set:html={marked(metric.description as string)} />
+              {metric.descriptionHtml && (
+                <div set:html={metric.descriptionHtml} />
               )}
               <div class="metric-summaries">
                 <div class="metric-summary desktop hidden">
@@ -197,7 +202,7 @@ const imageHeight = report.image ? 460 : 160;
                   <span class="change"></span>
                 </div>
               </div>
-              <!-- Chart container — rendered by timeseries.js or histogram.js -->
+              <!-- Chart container — rendered by timeseries.js -->
               <div id={`${metric.id}-chart`} class="chart"></div>
               <button class="btn show-hide" data-metric={metric.id}>Show Table</button>
               <div class="table-wrapper">
@@ -209,6 +214,37 @@ const imageHeight = report.image ? 460 : 160;
       </div>
     </div>
   </section>
+
+  <template id="histogram-metric-template">
+    <section class="report-metric">
+      <h2 class="metric-header">
+        <a href="#"></a>
+        <button class="grid-expansion" type="button">
+          <i class="fas fa-expand" title="Expand metric"></i>
+          <i class="fas fa-compress" title="Collapse metric"></i>
+        </button>
+      </h2>
+      <div class="metric-description"></div>
+      <div class="metric-summaries">
+        <div class="metric-summary desktop hidden">
+          <span class="client"><span class="metric">Median</span> Desktop</span>
+          <span class="primary"></span>
+        </div>
+        <div class="metric-summary mobile hidden">
+          <span class="client"><span class="metric">Median</span> Mobile</span>
+          <span class="primary"></span>
+        </div>
+      </div>
+      <div class="chart"></div>
+      <button class="btn show-hide">Show Tables</button>
+      <div class="table-wrapper">
+        <table class="table hidden" data-client="desktop"></table>
+      </div>
+      <div class="table-wrapper">
+        <table class="table hidden" data-client="mobile"></table>
+      </div>
+    </section>
+  </template>
 
   <div id="report-data-container" data-report={JSON.stringify(enrichedReport)} data-url={reportUrl} style="display: none;"></div>
 
@@ -232,26 +268,43 @@ const imageHeight = report.image ? 460 : 160;
         const endParam = urlParams.get('end');
 
         const subdomain = location.hostname.split('.')[0];
-        const lensParam = urlParams.get('lens') || subdomain;
+        const lensCandidate = urlParams.get('lens') || subdomain;
+        const activeLens = (lensCandidate && reportData.lenses && Object.prototype.hasOwnProperty.call(reportData.lenses, lensCandidate))
+          ? reportData.lenses[lensCandidate]
+          : null;
 
-        // Populate lens selector from URL query parameter or subdomain
-        if (lensParam) {
+        // Populate lens selector and header label from URL query parameter or subdomain
+        if (activeLens) {
           const lensEl = document.getElementById('lens');
           if (lensEl) {
-            const opt = lensEl.querySelector(`option[value="${lensParam}"]`);
+            const opt = lensEl.querySelector(`option[value="${activeLens.id}"]`);
             if (opt) opt.selected = true;
+          }
+          const lensLabelEl = document.getElementById('lens-label');
+          if (lensLabelEl) {
+            lensLabelEl.textContent = `${activeLens.name}:`;
           }
         }
 
-        // Fetch available crawl dates from API (Flask /api/dates.json endpoint)
+        // Fetch available crawl dates (and maxDateMetric latest date if configured) in parallel
         let dates = [];
+        let maxDateFromMetric = null;
         try {
-          const resp = await fetch(`${Constants.apiBase}/dates`);
-          if (resp.ok) {
-            const data = await resp.json();
+          const datesPromise = fetch(`${Constants.apiBase}/dates`);
+          const maxMetricPromise = reportData.maxDateMetric
+            ? fetch(`${Constants.apiBase}/metric?id=${encodeURIComponent(reportData.maxDateMetric)}`)
+            : null;
+
+          const [datesResp, maxMetricResp] = await Promise.all([datesPromise, maxMetricPromise]);
+          if (datesResp.ok) {
+            const data = await datesResp.json();
             dates = data.dates || [];
           } else {
-            console.warn(`Failed to fetch dates: ${resp.status}`);
+            console.warn(`Failed to fetch dates: ${datesResp.status}`);
+          }
+          if (maxMetricResp && maxMetricResp.ok) {
+            const metricData = await maxMetricResp.json();
+            maxDateFromMetric = metricData.latest || null;
           }
         } catch (e) {
           console.error('Failed to fetch dates', e);
@@ -260,11 +313,12 @@ const imageHeight = report.image ? 460 : 160;
 
         // Apply report-level date filtering (mirrors Flask routes.py logic)
         let filteredDates = [...dates];
+        const effectiveMaxDate = maxDateFromMetric || reportData.maxDate;
         if (reportData.minDate && filteredDates.includes(reportData.minDate)) {
           filteredDates = filteredDates.slice(0, filteredDates.indexOf(reportData.minDate) + 1);
         }
-        if (reportData.maxDate && filteredDates.includes(reportData.maxDate)) {
-          filteredDates = filteredDates.slice(filteredDates.indexOf(reportData.maxDate));
+        if (effectiveMaxDate && filteredDates.includes(effectiveMaxDate)) {
+          filteredDates = filteredDates.slice(filteredDates.indexOf(effectiveMaxDate));
         }
         if (reportData.datePattern) {
           const pat = new RegExp(reportData.datePattern);
@@ -314,6 +368,11 @@ const imageHeight = report.image ? 460 : 160;
           });
         }
 
+        const viewParam = urlParams.get('view');
+        const view = (viewParam === 'list' || viewParam === 'grid')
+          ? viewParam
+          : (reportData.view || 'list');
+
         // Build the report object expected by Report class (report.js)
         const report = {
           ...reportData,
@@ -321,15 +380,108 @@ const imageHeight = report.image ? 460 : 160;
           url: reportUrl,
           startDate: start,
           endDate: end,
+          view,
+          ...(activeLens ? { lens: activeLens } : {}),
         };
 
-        // Mark enabled metrics for this viz type
+        // Mark enabled metrics for this viz type and date window (mirrors Flask routes.py)
         report.metrics = report.metrics.map(metric => {
           if (!metric) return metric;
           const vizConfig = metric[viz] || {};
-          const enabled = vizConfig.enabled !== false;
-          return { ...metric, [viz]: { ...vizConfig, enabled } };
+          let enabled = vizConfig.enabled !== false;
+          if (enabled) {
+            const minDate = vizConfig.minDate || start;
+            const maxDate = vizConfig.maxDate || end;
+            enabled = Boolean(start && minDate && start >= minDate);
+            if (maxDate && enabled) {
+              enabled = start <= maxDate;
+            }
+            if (end && maxDate && enabled) {
+              enabled = end <= maxDate;
+            }
+          }
+          return {
+            ...metric,
+            ...(activeLens ? { lens: activeLens } : {}),
+            [viz]: { ...vizConfig, enabled },
+          };
         });
+
+        // Sync DOM: render histogram sections on demand from template, or prune out-of-window timeseries
+        const enabledMetrics = report.metrics.filter(m => m && m[viz]?.enabled);
+        if (viz === 'histogram') {
+          const h1El = document.querySelector('#report-header h1');
+          if (h1El && start) {
+            const dateSmall = document.createElement('small');
+            dateSmall.id = 'report-date';
+            dateSmall.className = 'yyyy_mm_dd';
+            dateSmall.textContent = start;
+            h1El.appendChild(document.createTextNode(' '));
+            h1El.appendChild(dateSmall);
+          }
+
+          const tocEl = document.getElementById('toc');
+          if (tocEl) {
+            tocEl.replaceChildren(...enabledMetrics.map(metric => {
+              const li = document.createElement('li');
+              li.dataset.metricId = metric.id;
+              const a = document.createElement('a');
+              a.href = `#${metric.id}`;
+              a.textContent = metric.name;
+              li.appendChild(a);
+              return li;
+            }));
+          }
+
+          const wrapperEl = document.querySelector('.report-metrics-inner-wrapper');
+          const tpl = document.getElementById('histogram-metric-template');
+          if (wrapperEl && tpl instanceof HTMLTemplateElement) {
+            wrapperEl.replaceChildren(...enabledMetrics.map(metric => {
+              const frag = tpl.content.cloneNode(true);
+              const sectionEl = frag.querySelector('section');
+              sectionEl.id = metric.id;
+
+              const headerLink = frag.querySelector('.metric-header a');
+              headerLink.href = `#${metric.id}`;
+              headerLink.dataset.metric = metric.id;
+              headerLink.textContent = metric.name;
+              frag.querySelector('.grid-expansion').dataset.metric = metric.id;
+
+              const descEl = frag.querySelector('.metric-description');
+              if (metric.descriptionHtml) {
+                descEl.innerHTML = metric.descriptionHtml;
+              } else {
+                descEl.remove();
+              }
+
+              frag.querySelector('.chart').id = `${metric.id}-chart`;
+              frag.querySelector('.show-hide').dataset.metric = metric.id;
+              frag.querySelector('table[data-client="desktop"]').id = `${metric.id}-table-desktop`;
+              frag.querySelector('table[data-client="mobile"]').id = `${metric.id}-table-mobile`;
+              return frag;
+            }));
+          }
+        } else {
+          report.metrics.forEach(metric => {
+            if (!metric || metric[viz]?.enabled) return;
+            document.querySelector(`#toc li[data-metric-id="${metric.id}"]`)?.remove();
+            document.getElementById(metric.id)?.remove();
+          });
+        }
+
+        // Apply initial view state (list vs grid)
+        const reportMetricsEl = document.getElementById('report-metrics');
+        const gridBtnEl = document.getElementById('grid-view');
+        const listBtnEl = document.getElementById('list-view');
+        if (reportMetricsEl) {
+          reportMetricsEl.classList.toggle('grid-view', view === 'grid');
+        }
+        if (gridBtnEl) {
+          gridBtnEl.classList.toggle('alt', view === 'grid');
+        }
+        if (listBtnEl) {
+          listBtnEl.classList.toggle('alt', view !== 'grid');
+        }
 
         // Initialize Report controller (from report.js)
         const reportInstance = new Report(report, viz);
