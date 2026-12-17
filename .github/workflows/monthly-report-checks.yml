@@ -34,7 +34,7 @@ jobs:
     if: github.repository == 'HTTPArchive/httparchive.org'
     steps:
     - name: Checkout branch
-      uses: actions/checkout@v7
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
     - name: Run the report checks
       env:
         REPORT_DATE: ${{ github.event.inputs.REPORT_DATE }}
@@ -42,7 +42,7 @@ jobs:
       continue-on-error: true
     - name: Open Issue for Failures
       if: env.REPORT_FAILS > 0
-      uses: alialaa/issue-action@v1.0.0
+      uses: alialaa/issue-action@16298c378572dac709364a3b2de16acb02efdc10 # v1.0.0
       with:
         token: ${{ secrets.GITHUB_TOKEN }}
         title: ${{ env.REPORT_TITLE }}
