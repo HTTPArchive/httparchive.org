@@ -41,7 +41,7 @@ const test_status_code = async (page, status, location) => {
 };
 
 const test_sitemap_pages = async () => {
-  const xml = await fs.readFile(`public/sitemap.xml`, 'utf-8');
+  const xml = await fs.readFile(`dist/sitemap.xml`, 'utf-8');
   const sitemap = JSON.parse(convert.xml2json(xml, {compact: true}));
   const urls = sitemap['urlset']['url'];
   for ( var url in urls ) {
@@ -68,6 +68,7 @@ const test_status_codes = async () => {
 
   // Test non-sitemap pages
   await test_status_code('/sitemap.xml', 200);
+  await test_status_code('/sitemap-lastmod.json', 200);
   await test_status_code('/robots.txt', 200);
   await test_status_code('/favicon.ico', 200);
   await test_status_code('/.well-known/atproto-did', 200);

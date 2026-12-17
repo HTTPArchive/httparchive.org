@@ -1,6 +1,5 @@
 .idea/
 node_modules/
-templates/sitemap.xml
 *.log
 **/.DS_Store
 .astro/

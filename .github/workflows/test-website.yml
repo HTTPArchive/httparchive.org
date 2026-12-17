@@ -41,6 +41,9 @@ jobs:
         SOURCE_MAPS: true
       run: npm run build
 
+    - name: Update sitemap lastmod
+      run: node ./tools/generate/lastmod.mjs --summary=lastmod.md --preview-base=__PREVIEW_URL__
+
     - name: Lint Generated HTML
       run: npm run lint:html
 
@@ -90,6 +93,13 @@ jobs:
           | tee /tmp/firebase-deploy.log
         PREVIEW_URL=$(grep -oE 'https://[^ ]+\.web\.app' /tmp/firebase-deploy.log | head -n 1 || true)
         echo "url=$PREVIEW_URL" >> "$GITHUB_OUTPUT"
+        if [ -n "$PREVIEW_URL" ] && [ -f lastmod.md ]; then
+          {
+            echo 'summary<<EOF'
+            sed "s|__PREVIEW_URL__|${PREVIEW_URL%/}|g" lastmod.md
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+        fi
 
     - name: Comment Preview URL on PR
       if: steps.firebase-preview.outputs.url != ''
@@ -103,6 +113,8 @@ jobs:
           ${{ steps.firebase-preview.outputs.url }}
 
           <sub>(expires in 7 days)</sub>
+
+          ${{ steps.firebase-preview.outputs.summary }}
 
     - name: Show Lighthouse outputs
       run: |
