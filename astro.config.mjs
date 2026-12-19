@@ -45,6 +45,7 @@ export default defineConfig({
             { label: 'Guided tour', link: 'docs/guides/guided-tour' },
             { label: 'Release cycle', link: 'docs/guides/release-cycle' },
             { label: 'AI agents', link: 'docs/guides/ai-agents' },
+            { label: 'AWS S3 archive', link: 'docs/guides/aws-s3-archive' },
           ],
         },
         {
