@@ -1,0 +1,28 @@
+---
+title: Llms_txt_validation custom metric
+description: Reference docs for the llms_txt_validation custom metric
+---
+
+_Appears in: [`custom_metrics.other`](/docs/reference/custom-metrics/other/) struct_\
+_As: [`llms_txt_validation`](/docs/reference/custom-metrics/other/#llms_txt_validation)_
+
+## Schema
+
+### `valid`
+
+Type: `boolean`
+
+Whether `/llms.txt` returned a 2xx response with a valid text or markdown Content-Type.
+
+### `message`
+
+Type: `string`
+
+Additional failure detail: HTTP status code on non-2xx responses, or the raw Content-Type header on invalid MIME types.
+
+### `error`
+
+Type: `string`
+
+Error or warning reason when validation fails, markdown syntax is malformed, or the fetch throws.
+
