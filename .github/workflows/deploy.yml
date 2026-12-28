@@ -3,7 +3,7 @@
 ######################################
 #
 # Deploys the website to Firebase Hosting (production live channel) on every push to main.
-# Requires a GCP service account key stored as the GCP_SA_KEY repository secret.
+# Authenticates via keyless Workload Identity Federation (HTTPArchive/infra/terraform/wif).
 #
 name: Deploy to Production
 
@@ -15,6 +15,7 @@ on:
 permissions:
   checks: write
   contents: read
+  id-token: write
 
 jobs:
   deploy:
@@ -43,7 +44,8 @@ jobs:
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
-          credentials_json: '${{ secrets.GCP_SA_KEY }}'
+          workload_identity_provider: 'projects/390347019852/locations/global/workloadIdentityPools/httparchive/providers/github-actions'
+          service_account: 'firebase-hosting-deploy@httparchive.iam.gserviceaccount.com'
 
       - name: Deploy to Firebase Hosting (Live)
         run: npx -y firebase-tools@latest deploy --only hosting --project httparchive --non-interactive
