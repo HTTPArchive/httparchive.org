@@ -2365,12 +2365,29 @@ path.highcharts-tick {
   margin-top: 0.5rem;
 }
 
-
 /* CWV Distribution histogram */
 .cwv-distribution-wrapper {
   margin-top: 1rem;
   border-top: 1px solid var(--color-border);
   padding-top: 1rem;
+}
+
+.cwv-distribution-empty {
+  padding: 1.5rem 1rem;
+  text-align: center;
+  color: var(--color-text-lighter);
+}
+
+.cwv-distribution-empty p {
+  margin-top: 0;
+  margin-bottom: 1rem;
+}
+
+.cwv-distribution-metric-picker {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
 }
 
 /* Geographic breakdown wrapper */
