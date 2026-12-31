@@ -1,35 +1,20 @@
-.landing-intro {
-  padding-top: 1.25rem;
-  padding-bottom: 1rem;
-  margin-bottom: 1rem;
-}
-
-.landing-intro h1 {
-  margin-bottom: 0.45rem;
-}
-
-.landing-intro p {
-  margin-bottom: 0;
-  font-size: 0.95rem;
-}
-
 .choices {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: 0.75rem 1.25rem;
-  margin-bottom: 1.25rem;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1rem 2rem;
+  margin-bottom: 4rem;
 }
 
 .choices .card {
-  padding: 1rem 1.35rem;
+  padding: 1.5rem 1.75rem;
   transition: background-color 0.25s, border 0.25s;
   position: relative;
 }
 
 .choices .card h2 {
-  font-size: 1.25rem;
+  font-size: 1.5rem;
   margin-top: 0;
-  margin-bottom: 0.35rem;
+  margin-bottom: 1rem;
 }
 
 .choices .card h2 + p {

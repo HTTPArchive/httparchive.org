@@ -1,0 +1,29 @@
+---
+/**
+ * Tech Report landscape page — /reports/techreport/landscape
+ * Dedicated page for the interactive 2D CWV × Adoption Technology Landscape.
+ */
+import TechReportLayout from '../../../layouts/TechReportLayout.astro';
+import TechnologyLandscape from '../../../components/techreport/TechnologyLandscape.astro';
+---
+<TechReportLayout
+  activeNav="landscape"
+  pageId="landing"
+  showFilters={false}
+  title="HTTP Archive: Technology Landscape"
+  description="Explore web technologies with 1,000+ origins by mobile Core Web Vitals pass rate and adoption."
+>
+  <div class="intro block-m">
+    <div>
+      <h1>
+        <span class="subtitle">Reports</span>
+        <span class="title">Technology landscape</span>
+      </h1>
+      <p>
+        Explore web technologies with 1,000+ origins by real-world mobile Core Web Vitals pass rate (CrUX) and adoption.
+      </p>
+    </div>
+  </div>
+
+  <TechnologyLandscape />
+</TechReportLayout>

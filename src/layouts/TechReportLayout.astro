@@ -13,7 +13,7 @@ import '../styles/techreport/techreport.css';
 export interface Props {
   title?: string;
   description?: string;
-  activeNav?: 'home' | 'tech' | 'category';
+  activeNav?: 'home' | 'tech' | 'category' | 'landscape';
   pageId?: 'tech' | 'category' | 'landing';
   showFilters?: boolean;
 }
@@ -54,6 +54,9 @@ const config = techReportConfig as any;
           </li>
           <li>
             <a href="/reports/techreport/category?geo=ALL&rank=ALL&category=CMS" aria-current={activeNav === 'category' ? 'page' : undefined}><span>Categories</span></a>
+          </li>
+          <li>
+            <a href="/reports/techreport/landscape" aria-current={activeNav === 'landscape' ? 'page' : undefined}><span>Landscape</span></a>
           </li>
         </ul>
       </div>
