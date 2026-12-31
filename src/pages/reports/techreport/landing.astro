@@ -9,7 +9,6 @@ import '../../../styles/techreport/landing.css';
 
 const config = techReportConfig as any;
 
-const drilldownTechs = (config.config?.default_apps?.drilldown || []).join(',');
 const comparisonTechs = (config.config?.default_apps?.comparison || []).join(',');
 ---
 <TechReportLayout activeNav="home" pageId="landing" showFilters={false}>
@@ -29,16 +28,16 @@ const comparisonTechs = (config.config?.default_apps?.comparison || []).join(','
   <div class="report-content landing-content">
     <div class="choices block-m">
       <div class="card">
-        <h2><a href={`/reports/techreport/tech?tech=${drilldownTechs}`}>Technology drilldown</a></h2>
-        <p>Get detailed information about <strong>one</strong> technology.</p>
-      </div>
-      <div class="card">
-        <h2><a href={`/reports/techreport/tech?tech=${comparisonTechs}`}>Technology comparison</a></h2>
-        <p>Get detailed information about <strong>two to ten</strong> technologies.</p>
+        <h2><a href={`/reports/techreport/tech?tech=${comparisonTechs}`}>Technology report</a></h2>
+        <p>Get detailed information about <strong>1 to 10</strong> technologies.</p>
       </div>
       <div class="card">
         <h2><a href="/reports/techreport/category?category=CMS">Category info</a></h2>
         <p>Get detailed information about <strong>a category</strong> and its technologies.</p>
+      </div>
+      <div class="card">
+        <h2><a href="/reports/techreport/landscape">Technology landscape</a></h2>
+        <p>Explore <strong>1,000+ origin</strong> technologies by Core Web Vitals and adoption.</p>
       </div>
     </div>
   </div>

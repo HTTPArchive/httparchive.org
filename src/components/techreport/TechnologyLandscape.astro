@@ -1,0 +1,64 @@
+---
+/**
+ * TechnologyLandscape.astro
+ * Interactive canvas visualization of >=1,000-origin technologies, category groups,
+ * and implies/requires relationships, embedded on the Tech Report landing page.
+ */
+import '../../styles/techreport/landscape.css';
+---
+<section class="landscape-section block-l" id="landscape" aria-label="Technology landscape">
+  <div class="landscape-shell">
+    <div class="landscape-hud" aria-label="Technology landscape controls">
+      <div class="landscape-hud-top">
+        <div class="landscape-title-group">
+          <p class="landscape-section-subtitle">
+            Core Web Vitals technology landscape
+          </p>
+          <p id="landscape-meta-stats" class="landscape-meta-stats">Loading technology map…</p>
+        </div>
+
+        <div class="landscape-controls">
+          <div class="landscape-search-wrap">
+            <input
+              id="landscape-search"
+              type="search"
+              placeholder="Find technology or category…"
+              autocomplete="off"
+              aria-label="Find technology or category"
+            />
+            <div id="landscape-search-results" class="landscape-search-results hidden" role="listbox"></div>
+          </div>
+
+          <div class="landscape-mode-switch" role="group" aria-label="X-axis metric">
+            <button type="button" class="mode-btn is-active" data-metric="cwv" aria-pressed="true">CWV</button>
+            <button type="button" class="mode-btn" data-metric="lcp" aria-pressed="false">LCP</button>
+            <button type="button" class="mode-btn" data-metric="inp" aria-pressed="false">INP</button>
+            <button type="button" class="mode-btn" data-metric="cls" aria-pressed="false">CLS</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="landscape-legend" class="landscape-legend" aria-label="Category groups"></div>
+    </div>
+
+    <div id="landscape-stage" class="landscape-stage" aria-label="Interactive technology landscape canvas">
+      <canvas id="landscape-canvas"></canvas>
+      <div id="landscape-loading" class="landscape-loading">Loading technologies…</div>
+      <div id="landscape-scroll-hint" class="landscape-scroll-hint hidden" aria-hidden="true">
+        Hold Ctrl / ⌘ + scroll to zoom
+      </div>
+
+      <div class="landscape-zoom-controls" aria-label="Zoom controls">
+        <button type="button" id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
+        <button type="button" id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
+        <button type="button" id="zoom-reset" title="Fit all technologies" aria-label="Fit all technologies">Fit</button>
+      </div>
+
+      <div id="landscape-tooltip" class="landscape-tooltip hidden" role="dialog" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import '../../js/techreport/landscape/index.js';
+</script>
